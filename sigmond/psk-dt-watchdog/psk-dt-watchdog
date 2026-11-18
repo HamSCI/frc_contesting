@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""
+psk-dt-watchdog: restart psk-recorder when its FT8 slot timing has drifted.
+
+psk-recorder (sigmond) cuts the audio into 15 s FT8 slots by its own clock.
+On W3USR-06 that clock drifts by seconds a day: the decoders' DT went from
++2.7 s to -2.3 s in six hours on 17 Nov 2026, and once it passes about
++-2.5 s decode_ft8 finds nothing ("decodes=40/40, spots=0") and FT8 vanishes
+from the map.  A restart re-anchors the timing (DT back to ~0.1 s).
+
+Run every 5 minutes (psk-dt-watchdog.timer).  Reads sigmond's sink read-only
+and restarts psk-recorder when, over the last 15 minutes,
+  * FT8 is decoding but the median DT is beyond +-DT_LIMIT (default 1.2 s):
+    caught before it fails, or
+  * there are no FT8 spots at all,
+but never within MIN_UPTIME (20 min) of the unit starting nor more than
+once per MIN_GAP (60 min).  Every decision is logged to the journal.
+
+Environment: PSK_UNIT, DT_LIMIT, MIN_UPTIME_MIN, MIN_GAP_MIN, SINK, DRY_RUN=1.
+"""
+import json
+import os
+import sqlite3
+import statistics
+import subprocess
+import sys
+import time
+
+UNIT = os.environ.get('PSK_UNIT', 'psk-recorder@W3USR\x3d06.service')
+SINK = os.environ.get('SINK', '/var/lib/sigmond/sink.db')
+DT_LIMIT = float(os.environ.get('DT_LIMIT', '1.2'))
+MIN_UPTIME = float(os.environ.get('MIN_UPTIME_MIN', '20')) * 60
+MIN_GAP = float(os.environ.get('MIN_GAP_MIN', '60')) * 60
+WINDOW = 15 * 60
+STATE = '/var/lib/psk-dt-watchdog/last_restart'
+DRY = os.environ.get('DRY_RUN') == '1'
+
+
+def log(msg):
+    print(f'psk-dt-watchdog: {msg}', flush=True)
+
+
+def unit_uptime():
+    out = subprocess.run(['systemctl', 'show', '-p', 'ActiveState', '-p', 'ActiveEnterTimestampMonotonic', UNIT],
+                         capture_output=True, text=True).stdout
+    kv = dict(line.split('=', 1) for line in out.splitlines() if '=' in line)
+    if kv.get('ActiveState') != 'active':
+        return None
+    return time.monotonic() - int(kv.get('ActiveEnterTimestampMonotonic', '0')) / 1e6
+
+
+def main():
+    up = unit_uptime()
+    if up is None:
+        log(f'{UNIT} is not active; nothing to do')
+        return 0
+    since = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - WINDOW))
+    con = sqlite3.connect(f'file:{SINK}?mode=ro', uri=True, timeout=10)
+    dts, ft4 = [], 0
+    for (payload,) in con.execute("select payload_json from pending_uploads where target_db = 'psk' and queued_at > ?",
+                                  (since,)):
+        d = json.loads(payload)
+        if d.get('mode') == 'ft8' and d.get('dt') is not None:
+            dts.append(float(d['dt']))
+        elif d.get('mode') == 'ft4':
+            ft4 += 1
+    con.close()
+    med = statistics.median(dts) if dts else None
+    status = f'last 15 min: {len(dts)} FT8 spots' + (f', median DT {med:+.2f} s' if med is not None else '') + \
+             f', {ft4} FT4; {UNIT} up {up / 60:.0f} min'
+    reason = None
+    if dts and len(dts) >= 20 and abs(med) > DT_LIMIT:
+        reason = f'FT8 timing drifted (median DT {med:+.2f} s, limit +-{DT_LIMIT} s)'
+    elif not dts:
+        reason = 'no FT8 spots in 15 min'
+    if not reason:
+        log(f'ok: {status}')
+        return 0
+    if up < MIN_UPTIME:
+        log(f'{reason}, but {UNIT} only started {up / 60:.0f} min ago; waiting. {status}')
+        return 0
+    try:
+        last = float(open(STATE).read().strip())
+    except (OSError, ValueError):
+        last = 0.0
+    if time.time() - last < MIN_GAP:
+        log(f'{reason}, but restarted {(time.time() - last) / 60:.0f} min ago; waiting. {status}')
+        return 0
+    log(f'restarting {UNIT}: {reason}. {status}' + (' (dry run)' if DRY else ''))
+    if DRY:
+        return 0
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE, 'w') as f:
+        f.write(str(time.time()))
+    return subprocess.run(['systemctl', 'restart', UNIT]).returncode
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,8 @@
+[Unit]
+Description=Restart psk-recorder when its FT8 slot timing has drifted (see /usr/local/sbin/psk-dt-watchdog)
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/psk-dt-watchdog
+Nice=10
