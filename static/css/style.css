@@ -120,6 +120,71 @@ html {
   min-height: 420px;
 }
 
+/* After the user sizes the filters (splitter.js), the map may be small too. */
+.panel-sized .map-card {
+  min-height: 140px;
+}
+
+/* Filter / map splitter (splitter.js) */
+.panel-splitter {
+  flex: none;
+  position: relative;
+  height: 18px;
+  margin: -8px 24px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--radius-sm);
+}
+
+.panel-splitter:hover .panel-splitter-grip,
+.panel-splitter:focus-visible .panel-splitter-grip,
+.panel-splitter.is-dragging .panel-splitter-grip {
+  background: var(--accent);
+}
+
+.panel-splitter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.panel-splitter-grip {
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.panel-splitter-toggle {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.panel-splitter-toggle:hover { color: var(--text); }
+
+.panel-splitter.is-collapsed { margin-top: 6px; }
+
+/* A sized filter panel scrolls when its content is taller. */
+.controls-center.is-sized {
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.controls-center[hidden] { display: none; }
+
 #map {
   width: 100%;
   height: 100%;

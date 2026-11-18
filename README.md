@@ -591,6 +591,7 @@ frc_contesting/
 │   │   ├── decode_ui.js       # Live decode panel in the listen bar
 │   │   ├── spacewx.js         # Space-weather + Local PSWS strip (dashboard header)
 │   │   ├── dashboard.js       # Tabs and the address bar
+│   │   ├── splitter.js        # Drag handle between the Map's filters and the map (adjustable heights)
 │   │   ├── countries.geojson  # Country boundaries (14MB, for filtering)
 │   │   ├── continents.geojson # Continent boundaries (4KB)
 │   │   ├── cqzones.geojson    # CQ zones (2.7MB)

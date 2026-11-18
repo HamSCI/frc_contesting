@@ -46,6 +46,7 @@ This documentation serves to:
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live CW/RTTY decoding in the listen bar (branch cw-rtty-decoder) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live FT8/FT4 decoding in the listen bar (branch browser-ft8-ft4-decoding) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #76: waterfall band-plan/marker/axis alignment (branch fix-76-waterfall-alignment) | Owen Ruzanski |
+| November 18, 2026 | Claude Opus 5.5 | claude-opus-5-5 | FT8 missing from the map (psk-recorder slot-timing drift); adjustable filter/map heights (branch map-resizable-panels) | Owen Ruzanski |
 
 ### Current Model
 
@@ -866,6 +867,30 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
   - the upper label ends at the canvas edge;
   - the FT8 marker is within 0.1 px of its frequency (production before the fix: 12.2 px).
 
+### Session 23: FT8 Missing From the Map; Adjustable Filter/Map Heights (branch `map-resizable-panels`)
+**Date**: November 18, 2026 (UTC)
+**Model**: Claude Opus 5.5 (claude-opus-5-5)
+**Contributor**: Owen Ruzanski (KD3ALD)
+**Scope**: Find out why FT8 spots were not on the map, and let the user trade height between the Map's filters and the map. Branch off `fix-psws-chart-labels` (production). Not deployed.
+
+**FT8 diagnosis** (read-only; nothing on the station was changed):
+- MongoDB had no FT8 after 22:31 UTC on Nov 17, while FT4 and WSPR kept arriving. sigmond's sink held only FT4 rows, so the dashboard pipeline (frc-spot-store, MongoDB, `/spots`) was not the cause.
+- psk-recorder (running since Oct 12) ran the FT8 decoder on every slot ("decodes=40/40") and found nothing ("spots=0").
+- The decoders' DT shows the cause: psk-recorder's slot timing drifts.
+  - FT8 DT sat near −2.0 s all of Nov 16.
+  - On Nov 17 it swept +2.7 → +1.5 → +0.3 → −0.4 → −1.6 → −2.3 s between 12 and 18 UTC, after which no FT8 decoded.
+  - FT4's shorter slot wraps at different times, so FT8 and FT4 take turns.
+  - FT8 has come back around 11–12 UTC each day.
+- psk-recorder also logs `ANCHOR PAIR AUDIT` disagreements of about −16,996 s and frequent RTP gaps.
+- The fix belongs in psk-recorder: a restart would re-anchor the timing for now, and the drift should be reported to its maintainers. The skimmer tests of Session 22 caused radiod drops (gaps), but the drift began before them each day.
+
+**Adjustable heights** (`static/js/splitter.js`, `templates/index_ft.html`, `.panel-splitter` styles):
+- A drag handle (mouse, touch or pen) between the filters and the map sets the filter panel's height. The panel scrolls when it is smaller than its content, and the map takes the rest.
+- Hide/Show filters, double-click to reset, ↑/↓ on the focused handle (an ARIA separator), and the choice remembered per browser.
+- Leaflet re-measures through a window resize event.
+- The map keeps its 420 px minimum unless the filters are made taller than their content, so dragging up never shrinks the map. That case was found at phone width.
+- Verified in headless Chrome on a dev copy at 1500 px and 600 px: drag up and down, the 140 px floor, no page overflow, Leaflet size = element size, keyboard, hide/show, persistence, reset, inside the dashboard iframe, no JS errors.
+
 ## Version History
 
 | Version | Date | Changes | Model Used |
@@ -888,6 +913,7 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
 | 2.5 | November 16, 2026 | Added Session 18: live CW/RTTY decoding (branch cw-rtty-decoder) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.6 | November 16, 2026 | Added Session 19: live FT8/FT4 decoding (branch browser-ft8-ft4-decoding) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.7 | November 16, 2026 | Added Session 20: issue #76 waterfall alignment fix | Claude Opus 5.5 (claude-opus-5-5) |
+| 3.0 | November 18, 2026 | Added Session 23: FT8 diagnosis (psk-recorder timing drift), adjustable map/filter heights (Sessions 21-22 are on branch cw-skimmer) | Claude Opus 5.5 (claude-opus-5-5) |
 
 ---
 

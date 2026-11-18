@@ -18,7 +18,7 @@
     <h3 id="spot-info" class="status-line">Loading spot data...</h3>
   </div>
 
-  <div class="controls-center">
+  <div class="controls-center" id="mapControls">
     <div class="field">
       <label for="lastInterval">Last Minutes</label>
       <input id="lastInterval" type="number" value="15" min="1">
@@ -126,6 +126,13 @@
     <button id="updateButton" class="btn-primary">Update</button>
   </div>
 
+  <!-- Drag to set how much room the filters and the map get (splitter.js). -->
+  <div class="panel-splitter" id="mapSplitter" aria-label="Resize filters and map"
+       title="Drag to resize the filters and the map; double-click to reset">
+    <span class="panel-splitter-grip" aria-hidden="true"></span>
+    <button type="button" class="panel-splitter-toggle" id="filtersToggle" aria-controls="mapControls">Hide filters</button>
+  </div>
+
   <div class="map-card">
     <div id="map"></div>
   </div>
@@ -138,6 +145,12 @@
   <script src="js/aeqd.js"></script>
   <script src="js/spot_symbols.js"></script>
   <script src="js/map_ft.js"></script>
+  <script src="js/splitter.js"></script>
+  <script>
+    Splitter.init({ handle: document.getElementById("mapSplitter"), panel: document.getElementById("mapControls"),
+                    main: document.querySelector(".map-card"), toggle: document.getElementById("filtersToggle"),
+                    key: "mapSplit" });
+  </script>
 
 </body>
 </html>
