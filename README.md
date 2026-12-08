@@ -480,9 +480,18 @@ Waterfall tab, with a CW / DIGI / PHONE strip.
 
 ### States View (states.html + states.js)
 
-US states and Canadian provinces heard per band (columns follow the Map's band selection), grouped by call
-area, with the missing ones listed and highlighted and a "try <band>" hint (the busiest band toward that
-call area). For ARRL Sweepstakes. DC counts with Maryland; full ARRL/RAC sections are not in yet.
+ARRL November Sweepstakes multipliers: the 85 ARRL/RAC sections heard per SS band (160/80/40/20/15/10 m
+only; the Map's band selection can narrow them), grouped by call area, with the missing ones listed and
+highlighted and a "try <band>" hint (the busiest band toward that call area). Each section also shows how
+many different stations were heard (in SS each station counts once, regardless of band). DX spots are
+tallied but not counted, and a line above the table gives the next or current SS weekend (CW: first full
+weekend of November; Phone: third; 2100Z Saturday to 0259Z Monday).
+
+Spots are placed in sections with `static/vendor/sections/arrl_rac_sections.json`, built by
+[tools/build_arrl_sections.py](tools/build_arrl_sections.py) from the ARRL section county lists
+(arrl.org/section-boundaries), RAC's Ontario sections (ONE/ONN/ONS/GH; Muskoka and Kawartha Lakes are
+assigned to ONS) and TER, Census 2023 counties and StatCan 2021 census divisions. A grid centre that falls
+just offshore is given the nearest section within about 50 km.
 
 ### Table View (table_ft.html + table_ft.js)
 
@@ -583,7 +592,7 @@ frc_contesting/
 │   │   ├── map_ft.js          # Map visualization (Leaflet, symbols, overlays)
 │   │   ├── table_ft.js        # Table view (regional band matrix)
 │   │   ├── bands.js           # Bands view (per-band cards)
-│   │   ├── states.js          # States / provinces view
+│   │   ├── states.js          # Sweepstakes sections view (States tab)
 │   │   ├── waterfall.js       # Waterfall view
 │   │   ├── listen.js          # Click-to-listen audio
 │   │   ├── decoders.js        # CW and RTTY decoders (pure DSP, browser + Node)
@@ -604,7 +613,9 @@ frc_contesting/
 │       └── basemap/           # Natural Earth offline basemap
 │           ├── ne_50m_land.json           # Land mass fill (2.7MB)
 │           ├── ne_50m_admin_0_countries.json  # Country borders (4.5MB)
-│           └── states-50m.json            # State/province borders (1.6MB)
+│       │   └── states-50m.json            # State/province borders (1.6MB)
+│       └── sections/
+│           └── arrl_rac_sections.json     # 85 ARRL/RAC sections (470kB, tools/build_arrl_sections.py)
 ├── storedb/                   # WSPRDaemon → MongoDB ingestion
 │   ├── storedb.sh             # Shell wrapper called by WSPR_LOGGING_CMD
 │   └── storedb.py             # Reads decoded spots and upserts into MongoDB

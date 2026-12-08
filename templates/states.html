@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>States &amp; Provinces Heard</title>
+  <title>Sweepstakes Sections Heard</title>
   <link rel="stylesheet" href="css/style.css">
   <script src="js/turf.min.js"></script>
 </head>
@@ -11,7 +11,7 @@
 <body class="table-page">
 
   <div class="panel-header">
-    <h1 class="page-title" id="title">States &amp; Provinces Heard</h1>
+    <h1 class="page-title" id="title">Sweepstakes Sections Heard</h1>
     <div class="status-bar">
       Connection Status:&nbsp;<span id="conn-status-dot" class="status-dot status-checking"></span><span id="conn-status-label">Checking...</span>
       &nbsp;&nbsp;|&nbsp;&nbsp;<span id="last-updated">Last updated: —</span>
@@ -55,12 +55,16 @@
     <button id="updateButton" class="btn-primary">Update</button>
   </div>
 
+  <div id="ssWindow" class="ss-window"></div>
   <div id="statesSummary" class="states-summary"></div>
   <p class="states-note">
-    Spots are stations <b>heard at this receiver</b> (their path to us); over these distances paths are
-    usually reciprocal. They are WSPR/FT8/FT4 signals, a propagation proxy: a band open to a state, not
-    contest activity there. Short skip (under ~500 km) is often thinly sampled. Band columns follow the
-    Map's band selection. DC counts with Maryland (ARRL MDC); full ARRL/RAC section boundaries are not in yet.
+    ARRL November Sweepstakes: W/VE stations work each other on 160, 80, 40, 20, 15 and 10 m, each station
+    once regardless of band; the multipliers are the 85 ARRL/RAC sections. Only those six bands are shown
+    (the Map's band selection narrows them), and DX spots are not counted. <b>Stations</b> is the number of
+    different calls heard from a section. Spots are stations <b>heard at this receiver</b> on WSPR/FT8/FT4, a
+    propagation proxy: a band open to a section, not SS activity there. Short skip (under ~500 km) is often
+    thinly sampled, and a spot's section comes from its grid square, so stations near a section line may be
+    placed in the neighbouring section.
   </p>
 
   <div class="table-scroll">

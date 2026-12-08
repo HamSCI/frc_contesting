@@ -158,3 +158,6 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Downloaded boundary sources for tools/build_arrl_sections.py
+tools/.cache/
