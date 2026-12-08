@@ -85,6 +85,21 @@ Translation: 20m is HOT to Europe (45 spots)! 40m good to North America (32 spot
 
 Side-by-side display of map and table in iframes. Best for multi-monitor setups or large screens.
 
+### 4. Full HF Tab (`/spectrum`)
+
+A live waterfall of everything the receiver hears from 0 to 30 MHz, newest at the top.
+
+- **What's where:** the strip above the waterfall shows the amateur bands in their band colours, the
+  shortwave broadcast bands in grey, and the WWV/CHU time stations as dashed yellow marks. Bright
+  vertical lines are steady carriers (broadcasters, WWV); speckle inside a ham band is activity.
+- **Zoom:** scroll on the waterfall, drag to pan, or click a band in the strip (or pick one from
+  *Zoom to*). *Full* shows 0–30 MHz again. Each column is 7.5 kHz wide, so this view tells you which
+  bands are busy, not who is on them; zoomed into a contest band, **"… in detail ›"** opens that band
+  on the Waterfall tab.
+- **Listen:** click anywhere to hear it. In Auto mode, frequencies outside the ham bands use AM
+  (broadcast, WWV); inside them, CW/LSB/USB by band plan, as on the Waterfall tab.
+- The tab only uses the receiver while it is open.
+
 ---
 
 ## Using the Filters

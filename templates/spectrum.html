@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" class="waterfall-page">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Full HF Spectrum</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="waterfall-page spectrum-page">
+
+  <div class="panel-header">
+    <h1 class="page-title" id="title">Full HF Spectrum, 0–30 MHz</h1>
+    <div class="status-bar">
+      Spectrum:&nbsp;<span id="sp-status-dot" class="status-dot status-checking"></span><span id="sp-status-label">Starting…</span>
+      &nbsp;&nbsp;|&nbsp;&nbsp;<span id="sp-updated">Last row: —</span>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="field">
+      <label for="sp-zoomsel">Zoom to</label>
+      <select id="sp-zoomsel" title="Show the whole span or one amateur band (crops the 0–30 MHz row)"></select>
+    </div>
+    <span class="sp-zoom-btns">
+      <button id="sp-zoom-out" class="btn-secondary" type="button" title="Zoom out ×2">&minus;</button>
+      <button id="sp-zoom-in" class="btn-secondary" type="button" title="Zoom in ×2">+</button>
+      <button id="sp-zoom-full" class="btn-secondary" type="button" title="Show the whole span">Full</button>
+    </span>
+
+    <label class="check-field" for="sp-auto" title="Set the floor from the noise level of what is on screen">
+      <input id="sp-auto" type="checkbox" checked> Auto contrast
+    </label>
+
+    <div class="field" title="dB shown as the darkest colour. Manual mode only.">
+      <label for="sp-floor">Floor (dB)</label>
+      <input id="sp-floor" type="number" value="" step="1" placeholder="auto" disabled>
+    </div>
+
+    <div class="field" title="dB span from the floor to the brightest colour; smaller = more contrast.">
+      <label for="sp-range-db">Range (dB)</label>
+      <input id="sp-range-db" type="number" value="40" min="5" max="90" step="1">
+    </div>
+
+    <div class="field">
+      <label for="sp-palette">Palette</label>
+      <select id="sp-palette">
+        <option value="spectrum">Spectrum</option>
+        <option value="heat">Heat</option>
+        <option value="gray">Grayscale</option>
+      </select>
+    </div>
+
+    <div class="field" title="Time shown, newest at the top. Spans longer than the history kept by the station fill in while you watch.">
+      <label for="sp-span">Span</label>
+      <select id="sp-span">
+        <option value="300">5 min</option>
+        <option value="600">10 min</option>
+        <option value="1800">30 min</option>
+        <option value="3600">60 min</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="ls-mode-pref">Listen mode</label>
+      <select id="ls-mode-pref" title="Mode used when you click the waterfall. Auto: CW/LSB/USB by band plan inside the amateur bands, AM outside them.">
+        <option value="auto">Auto</option>
+        <option value="usb">USB</option>
+        <option value="lsb">LSB</option>
+        <option value="cw">CW</option>
+        <option value="am">AM</option>
+      </select>
+    </div>
+
+    <button id="sp-pause" class="btn-secondary" type="button">Pause</button>
+  </div>
+
+  <p class="ls-hint">Scroll to zoom, drag to pan, click a band in the strip to zoom to it.
+    Click the spectrum or waterfall to listen there (AM outside the ham bands); Esc stops.</p>
+
+  {% include "partials/listen_bar.html" %}
+
+  <div id="sp-message" class="wf-message" hidden></div>
+
+  <section class="wf-card sp-card">
+    <header class="wf-card-head">
+      <span class="wf-band">0–30 MHz</span>
+      <span class="wf-range" id="sp-range">—</span>
+      <span class="wf-range" id="sp-rbw"></span>
+      <button id="sp-open-wf" class="sp-open-wf" type="button" hidden
+              title="Open the Waterfall tab, which has a narrow, high-resolution channel per contest band"></button>
+      <span class="wf-stats" id="sp-stats">—</span>
+      <span class="wf-scale" id="sp-scale" title="Colour scale: floor (darkest) to floor + range (brightest)">
+        <span class="wf-scale-lo"></span><canvas width="64" height="8"></canvas><span class="wf-scale-hi"></span>
+      </span>
+    </header>
+    <!-- Strip, trace, waterfall and frequency axis share column 1 so every
+         frequency scale lines up (#76); the UTC time axis has column 2. -->
+    <div class="sp-body" id="sp-wrap">
+      <div class="sp-strip" id="sp-strip" aria-label="What is where: amateur bands, broadcast bands, time stations"></div>
+      <canvas class="sp-trace" id="sp-trace" width="1000" height="110"></canvas>
+      <div class="wf-canvas-wrap sp-canvas-wrap">
+        <canvas class="wf-canvas sp-canvas" id="sp-canvas" width="1000" height="400"></canvas>
+        <div class="wf-listen" id="sp-listen" hidden><span class="wf-listen-dial"></span></div>
+      </div>
+      <div class="wf-taxis sp-taxis" id="sp-taxis" title="Time (UTC), newest at the top"></div>
+      <div class="wf-axis sp-axis" id="sp-axis"></div>
+      <div class="wf-tip" id="sp-tip" hidden></div>
+    </div>
+  </section>
+
+  <script src="js/config.js"></script>
+  <script src="js/viewstate.js"></script>
+  <script src="js/spectrum.js"></script>
+  <script src="js/decoders.js"></script>
+  <script src="js/ft8.js"></script>
+  <script src="js/decode_ui.js"></script>
+  <script src="js/listen.js"></script>
+
+</body>
+</html>

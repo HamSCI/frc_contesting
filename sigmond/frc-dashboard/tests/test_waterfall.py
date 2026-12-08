@@ -169,3 +169,38 @@ def test_start_failure_reports_and_backs_off(manager):
     assert 'error' in manager.snapshot()             # still inside the 30 s backoff
     manager._last_fail -= 31
     start(manager)
+
+
+# ------------------------------------------------------- Full HF (0-30 MHz)
+def test_fullspan_default_plan_is_cheap_and_starts_at_dc():
+    rbw, bins = plan_band(0, 30_000_000, DEFAULTS['fullspan']['bins'], SAMPRATE)
+    n = round(SAMPRATE / rbw)
+    assert (rbw, bins, n) == (7500.0, 4000, 17280) and _is_5_smooth(n)
+    assert bins % 2 == 0        # radiod splits bins at the centre: half below, half above
+
+
+def test_fullspan_manager_is_one_channel_independent_of_bands(monkeypatch):
+    fake = types.ModuleType('ka9q')
+    fake.RadiodControl = FakeControl
+    fake.SpectrumStream = FakeSpectrumStream
+    monkeypatch.setitem(sys.modules, 'ka9q', fake)
+    FakeSpectrumStream.instances = []
+    from frc_dashboard.waterfall import WaterfallManager, fullspan_edges
+    cfg = deep_merge(DEFAULTS, {'fullspan': {'poll_sec': 0.01}})
+    m = WaterfallManager(cfg, 'test-status.local', section='fullspan', edges=fullspan_edges(cfg))
+    start(m)
+    (s,) = FakeSpectrumStream.instances
+    assert (s.frequency_hz, s.bin_count, s.rbw) == (15_000_000, 4000, 7500.0)
+    s.emit([-100.0] * 4000)
+    hf = m.snapshot()['bands']['hf']
+    assert (hf['lo_hz'], hf['hi_hz'], hf['bins']) == (0, 30_000_000, 4000) and len(hf['rows']) == 1
+    m.last_demand -= 61
+    m.tick()
+    assert m.state == 'stopped' and s.stopped
+
+
+def test_fullspan_disabled_reports_section():
+    from frc_dashboard.waterfall import WaterfallManager, fullspan_edges
+    cfg = deep_merge(DEFAULTS, {'fullspan': {'enabled': False}})
+    m = WaterfallManager(cfg, 'x', section='fullspan', edges=fullspan_edges(cfg))
+    assert m.snapshot() == {'enabled': False, 'running': False, 'error': 'fullspan disabled in config'}

@@ -197,6 +197,15 @@ def cmd_validate(args) -> int:
         if not (w.get('radiod_status') or station_env('SIGMOND_RADIOD_STATUS')):
             issue('warn', 'waterfall enabled but no radiod status address (SIGMOND_RADIOD_STATUS)')
 
+    f = cfg.get('fullspan', {})
+    if f.get('enabled', True):
+        try:
+            lo, hi = int(f.get('lo_hz', 0)), int(f.get('hi_hz', 0))
+            if not 0 <= lo < hi:
+                issue('warn', f'fullspan lo_hz/hi_hz ({lo}/{hi}) must satisfy 0 <= lo_hz < hi_hz')
+        except (TypeError, ValueError):
+            issue('warn', 'fullspan lo_hz/hi_hz must be integers (Hz)')
+
     live = control_get('/status')
     if live and live.get('state') not in ('running', 'starting'):
         issue('warn', f"daemon state {live.get('state')}: {live.get('pipeline', {}).get('last_error')}")

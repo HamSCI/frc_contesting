@@ -51,6 +51,19 @@ DEFAULTS: dict = {
         'idle_timeout_sec': 60,     # remove radiod channels after this idle time
         'history_rows': 1800,       # 60 min at 2 s/row; memory only (~1.4 MB/band), no radiod cost
     },
+    'fullspan': {
+        # Full HF tab: one radiod spectrum channel over lo_hz..hi_hz (0-30 MHz),
+        # only while someone has that tab open.
+        'enabled': True,
+        'radiod_status': '',        # blank → SIGMOND_RADIOD_STATUS
+        'lo_hz': 0,
+        'hi_hz': 30_000_000,
+        'bins': 4000,               # max; at 129.6 MS/s → 4000 x 7.5 kHz (17280-point FFT)
+        'poll_sec': 2.0,
+        'averaging': 2,
+        'idle_timeout_sec': 60,
+        'history_rows': 1800,       # 60 min; ~7 MB at 4000 bins, memory only
+    },
     'listen': {
         # Click-to-listen on the Waterfall tab: one radiod audio channel
         # (USB/LSB/CW/AM, 12 kHz) per listening browser.

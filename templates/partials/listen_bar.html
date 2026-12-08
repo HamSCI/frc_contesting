@@ -1,0 +1,59 @@
+{# Click-to-listen bar with live CW/RTTY/FT8/FT4 decoding (listen.js, decode_ui.js).
+   Shared by the Waterfall and Full HF tabs; the page also needs a #ls-mode-pref select. #}
+  <div id="ls-panel" class="ls-panel" hidden>
+    <span class="ls-icon" aria-hidden="true">&#128266;</span>
+    <span class="ls-freq" id="ls-freq">—</span>
+    <span class="ls-band" id="ls-band"></span>
+    <label class="visually-hidden" for="ls-mode">Mode</label>
+    <select id="ls-mode">
+      <option value="usb">USB</option>
+      <option value="lsb">LSB</option>
+      <option value="cw">CW</option>
+      <option value="am">AM</option>
+    </select>
+    <span class="ls-steps">
+      <button type="button" class="btn-secondary" data-step="-1000">&minus;1k</button>
+      <button type="button" class="btn-secondary" data-step="-100">&minus;100</button>
+      <button type="button" class="btn-secondary" data-step="100">+100</button>
+      <button type="button" class="btn-secondary" data-step="1000">+1k</button>
+    </span>
+    <label class="ls-volume" for="ls-volume">Vol <input id="ls-volume" type="range" min="0" max="200" value="100"></label>
+    <span class="ls-state" id="ls-state"></span>
+    <button id="ls-stop" type="button" class="btn-primary">Stop</button>
+
+    <!-- Live CW / RTTY / FT8 / FT4 decoding of this audio, in the browser (decode_ui.js) -->
+    <div class="dec-block">
+      <div class="dec-bar">
+        <label for="dec-mode">Decode</label>
+        <select id="dec-mode" title="Auto: CW in CW mode, RTTY in a band's RTTY segment, FT8/FT4 on their dial frequencies, nothing on phone">
+          <option value="auto">Auto</option>
+          <option value="cw">CW</option>
+          <option value="rtty">RTTY</option>
+          <option value="ft8">FT8</option>
+          <option value="ft4">FT4</option>
+          <option value="off">Off</option>
+        </select>
+        <span id="dec-rtty-opts" class="dec-rtty-opts" hidden>
+          <label for="dec-baud" class="visually-hidden">Baud</label>
+          <select id="dec-baud" title="RTTY speed">
+            <option value="45.45">45.45 Bd</option>
+            <option value="50">50 Bd</option>
+            <option value="75">75 Bd</option>
+          </select>
+          <label for="dec-shift" class="visually-hidden">Shift</label>
+          <select id="dec-shift" title="RTTY shift">
+            <option value="170">170 Hz</option>
+            <option value="425">425 Hz</option>
+            <option value="850">850 Hz</option>
+          </select>
+          <label class="dec-check" title="Swap mark and space (try this if RTTY prints garbage)">
+            <input type="checkbox" id="dec-reverse"> Reverse</label>
+        </span>
+        <span id="dec-status" class="dec-status"></span>
+        <button id="dec-copy" type="button" class="btn-secondary" title="Select the decoded text (and copy it)">Copy</button>
+        <button id="dec-clear" type="button" class="btn-secondary">Clear</button>
+      </div>
+      <pre id="dec-text" class="dec-text" aria-live="polite"></pre>
+    </div>
+  </div>
+  <div id="ls-error" class="wf-message" hidden></div>

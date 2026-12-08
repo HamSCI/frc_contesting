@@ -1,5 +1,5 @@
 /**
- * HamSCI PSWS Contesting Dashboard - click-to-listen for the Waterfall tab (listen.js)
+ * HamSCI PSWS Contesting Dashboard - click-to-listen for the Waterfall and Full HF tabs (listen.js)
  *
  * Clicking a waterfall asks the frc-dashboard service for a radiod audio
  * channel at that frequency (POST /api/listen/open, then /tune on later
@@ -51,6 +51,8 @@ const Listen = (() => {
   }
 
   function autoMode(bandName, freq) {
+    // Outside the amateur bands (Full HF tab): broadcast, WWV/CHU and the like.
+    if (!bandName || CONFIG.band(bandName) === CONFIG.unknownBand) return "am";
     // RTTY segment (CONFIG.bands[].segments.rtty): LSB, the amateur RTTY convention.
     const rtty = CONFIG.band(bandName).segments?.rtty;
     if (rtty && freq >= rtty[0] * 1e6 && freq <= rtty[1] * 1e6) return "lsb";
@@ -69,15 +71,17 @@ const Listen = (() => {
     if (mode === "usb") return { freq: Math.round((clickHz - 1500) / 100) * 100, mode };
     if (mode === "lsb") return { freq: Math.round((clickHz + 1500) / 100) * 100, mode };
     if (mode === "cw")  return { freq: Math.round(clickHz / 10) * 10, mode };
+    // AM outside the ham bands: broadcast and time stations sit on a 5 kHz raster.
+    if (mode === "am" && CONFIG.band(bandName) === CONFIG.unknownBand) {
+      return { freq: Math.round(clickHz / 5000) * 5000, mode };
+    }
     return { freq: Math.round(clickHz / 100) * 100, mode };
   }
 
-  function bandFor(freq) {
-    for (const b of Object.values(state.bands)) {
-      const hi = b.meta.lo_hz + b.meta.bins * b.meta.rbw_hz;
-      if (freq >= b.meta.lo_hz && freq <= hi) return b;
-    }
-    return null;
+  /** Amateur band id at a frequency (CONFIG.bands), or null outside them. */
+  function bandNameAt(freq) {
+    const id = CONFIG.freqToBand(freq / 1e6);
+    return id === "unknown" ? null : id;
   }
 
   // ── audio output ─────────────────────────────────────────────────────────
@@ -210,7 +214,7 @@ const Listen = (() => {
         }, KEEPALIVE_MS);
       }
       L.freq = freq; L.mode = mode;
-      window.DecodeUI?.retuned({ freq, mode, bandName: bandFor(freq)?.name });
+      window.DecodeUI?.retuned({ freq, mode, bandName: bandNameAt(freq) });
       showError("");
       $("ls-panel").hidden = false;
       setLabel();
@@ -242,9 +246,9 @@ const Listen = (() => {
   // ── UI ───────────────────────────────────────────────────────────────────
 
   function setLabel() {
-    const band = bandFor(L.freq);
+    const band = bandNameAt(L.freq);
     $("ls-freq").textContent = `${(L.freq / 1e6).toFixed(L.mode === "cw" ? 5 : 4)} MHz`;
-    $("ls-band").textContent = band ? CONFIG.bandLabel(band.name) : "";
+    $("ls-band").textContent = band ? CONFIG.bandLabel(band) : "";
     $("ls-mode").value = L.mode;
     $("ls-state").textContent = buffering ? "buffering…" : "live";
   }
@@ -304,7 +308,7 @@ const Listen = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", init);
-  return { get enabled() { return L.enabled; }, clickBand, refreshOverlay, stop };
+  return { get enabled() { return L.enabled; }, clickBand, refreshOverlay, stop, bandNameAt };
 })();
 
 window.Listen = Listen;

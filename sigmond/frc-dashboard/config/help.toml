@@ -79,6 +79,49 @@ not add radiod load.  History is lost when the channels are released after
 idle_timeout_sec with no viewer."""
 hidden = true
 
+[fullspan.enabled]
+title = "Full HF tab"
+help  = """One live waterfall of the whole receiver range (0-30 MHz by default)
+from a single radiod spectrum channel, which exists only while someone has
+the Full HF tab open.  At 4000 bins it costs radiod about 1/19 of one
+contest-band channel."""
+
+[fullspan.radiod_status]
+title  = "radiod status address"
+hidden = true
+
+[fullspan.lo_hz]
+title   = "Lowest frequency (Hz)"
+example = "0"
+
+[fullspan.hi_hz]
+title   = "Highest frequency (Hz)"
+help    = "Must be below half the receiver sample rate (64.8 MHz on an RX-888 at 129.6 MS/s)."
+example = "30000000"
+
+[fullspan.bins]
+title   = "Bins"
+help    = """Horizontal resolution of the whole span; the actual count is FFT-size
+optimised (4000 → 7.5 kHz per bin at 129.6 MS/s).  Zooming in on the tab
+only crops these bins."""
+example = "4000"
+
+[fullspan.poll_sec]
+title  = "Seconds per row"
+hidden = true
+
+[fullspan.averaging]
+title  = "FFTs averaged per row"
+hidden = true
+
+[fullspan.idle_timeout_sec]
+title  = "Idle timeout (s)"
+hidden = true
+
+[fullspan.history_rows]
+title  = "Rows kept"
+hidden = true
+
 [listen.enabled]
 title = "Click-to-listen"
 help  = """Lets Waterfall-tab users click a band to hear it (USB/LSB/CW/AM).

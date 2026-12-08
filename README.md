@@ -404,9 +404,16 @@ relays to over its control socket. Without that service, for example under
 ```
 While the channels are starting, the response is `{"running": false, "starting": true}`.
 
+#### GET /api/spectrum
+
+Live spectrum rows for the Full HF tab: the same format as `/api/waterfall`, with one band, `"hf"`,
+spanning 0–30 MHz (`[fullspan]` in the `frc-dashboard` config; 4000 bins of 7.5 kHz by default). Its
+single radiod spectrum channel exists only while this route is polled. See
+[sigmond/README.md](sigmond/README.md#full-hf-tab-030-mhz).
+
 #### POST /api/listen/open, /tune, /keepalive, /close and GET /api/listen/audio
 
-Click-to-listen for the Waterfall tab. These also relay to the `frc-dashboard`
+Click-to-listen for the Waterfall and Full HF tabs. These also relay to the `frc-dashboard`
 sigmond service.
 
 - `POST /api/listen/open` with `{"freq_hz": 14225000, "mode": "usb"}` (modes `usb`, `lsb`, `cw`, `am`) returns `{"sid", "freq_hz", "mode", "sample_rate": 12000}`. It returns 503 when all listening slots are in use.
@@ -477,6 +484,15 @@ One card per band (the Map's band selection, or the six contest bands): Open / M
 spot-rate sparkline, the busiest heading and trend, a station-centred direction map (compressed or true
 distance; rim bars = spots per heading), and a mini waterfall from the same spectrum channels as the
 Waterfall tab, with a CW / DIGI / PHONE strip.
+
+### Full HF View (spectrum.html + spectrum.js)
+
+One waterfall of the receiver's whole range, 0–30 MHz, from a single radiod spectrum channel, with a
+live spectrum trace above it and a strip naming the amateur bands (in their band colours), the shortwave
+broadcast bands and the WWV/CHU time stations. Scroll to zoom, drag to pan, or click a band in the strip
+or pick it from Zoom to; zoom crops the 7.5 kHz bins in the browser and costs radiod nothing. Clicking
+tunes the listen bar (AM outside the ham bands, snapped to the 5 kHz broadcast raster). Settings and
+zoom are in the URL (`hfz=`, `hfspan=`, …).
 
 ### States View (states.html + states.js)
 
@@ -585,6 +601,7 @@ frc_contesting/
 │   │   ├── bands.js           # Bands view (per-band cards)
 │   │   ├── states.js          # States / provinces view
 │   │   ├── waterfall.js       # Waterfall view
+│   │   ├── spectrum.js        # Full HF (0–30 MHz) view
 │   │   ├── listen.js          # Click-to-listen audio
 │   │   ├── decoders.js        # CW and RTTY decoders (pure DSP, browser + Node)
 │   │   ├── ft8.js             # FT8/FT4 decoder: port of ft8_lib (MIT), plus live UTC slot slicing
@@ -609,12 +626,14 @@ frc_contesting/
 │   ├── storedb.sh             # Shell wrapper called by WSPR_LOGGING_CMD
 │   └── storedb.py             # Reads decoded spots and upserts into MongoDB
 ├── templates/                 # Flask HTML templates
-│   ├── both.html              # Tabbed dashboard (Map, Table, Bands, States, Waterfall)
+│   ├── both.html              # Tabbed dashboard (Map, Table, Bands, States, Waterfall, Full HF)
 │   ├── index_ft.html          # Map view
 │   ├── table_ft.html          # Table view
 │   ├── bands.html             # Bands view
 │   ├── states.html            # States / provinces view
-│   └── waterfall.html         # Waterfall view
+│   ├── waterfall.html         # Waterfall view
+│   ├── spectrum.html          # Full HF (0–30 MHz) view
+│   └── partials/listen_bar.html  # Listen bar shared by Waterfall and Full HF
 ├── app.py                     # Flask application factory (create_app)
 ├── web-ft.py                  # Thin shim for backwards-compatible startup
 ├── .env.example               # Environment variable template (copy to .env)

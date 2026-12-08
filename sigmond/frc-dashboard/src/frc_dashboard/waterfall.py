@@ -20,6 +20,12 @@ EVERY channel (WSPR, FT8, hf-timestd...):
   * Work per second: averaging x bands / poll_sec.  The defaults (2 FFTs per
     row, one row per 2 s) measured zero drops; 4 per 1 s still dropped a few.
 
+The Full HF tab (a second manager over [fullspan]) uses one channel for
+0-30 MHz.  At the default 4000 bins that is 7.5 kHz bins, one 17280-point
+FFT per frame (5-smooth), about 1/19 of a single contest-band FFT, so it
+adds far less radiod work than the Waterfall tab.  For a real front end
+radiod skips bins below DC, so a span starting at 0 Hz is safe.
+
 Channels exist only while someone watches: the first request starts them
 (in the background) and they are removed after ``idle_timeout_sec`` without
 a viewer.  Bins arrive from radiod already in low-to-high frequency order
@@ -109,9 +115,26 @@ class Band:
                 'rbw_hz': round(self.rbw, 3)}
 
 
+def fullspan_edges(cfg: dict) -> dict:
+    """The Full HF tab's single 'span' channel, from [fullspan] lo_hz/hi_hz."""
+    f = cfg['fullspan']
+    return {'hf': (int(f.get('lo_hz', 0)), int(f.get('hi_hz', 30_000_000)))}
+
+
 class WaterfallManager:
-    def __init__(self, cfg: dict, radiod_status: str | None):
-        w = cfg['waterfall']
+    """Spectrum channels for one tab.
+
+    ``section`` names the config table: [waterfall] (the contest bands,
+    chosen by its ``bands`` key) or [fullspan] (the Full HF tab: one channel
+    over ``edges``, 0-30 MHz by default).  Each instance starts and releases
+    its own channels, so the Full HF channel exists only while that tab is
+    watched, independently of the band channels.
+    """
+
+    def __init__(self, cfg: dict, radiod_status: str | None, section: str = 'waterfall',
+                 edges: dict | None = None):
+        w = cfg[section]
+        self.section = section
         self.enabled = bool(w.get('enabled', True))
         self.radiod_status = w.get('radiod_status') or radiod_status
         self.max_bins = int(w.get('bins', 800))
@@ -119,9 +142,11 @@ class WaterfallManager:
         self.averaging = int(w.get('averaging', 2)) or None
         self.idle_timeout = float(w.get('idle_timeout_sec', 60))
         self.history = int(w.get('history_rows', 1800))
-        names = [b.strip() for b in str(w.get('bands', ','.join(BAND_EDGES))).split(',') if b.strip()]
-        self.bands = {n: Band(n, *BAND_EDGES[n], rows=deque(maxlen=self.history))
-                      for n in names if n in BAND_EDGES}
+        if edges is None:
+            names = [b.strip() for b in str(w.get('bands', ','.join(BAND_EDGES))).split(',') if b.strip()]
+            edges = {n: BAND_EDGES[n] for n in names if n in BAND_EDGES}
+        self.bands = {n: Band(n, lo, hi, rows=deque(maxlen=self.history))
+                      for n, (lo, hi) in edges.items() if hi > lo}
         self.lock = threading.Lock()          # rows / counters
         self.life = threading.Lock()          # start/stop of radiod channels
         self.seq = 0
@@ -182,14 +207,14 @@ class WaterfallManager:
                 self.state = 'running'
                 self.starts += 1
                 self.error = None
-            log.info('waterfall started: %s on %s (samprate %s), poll %.1fs, avg %s',
+            log.info('%s started: %s on %s (samprate %s), poll %.1fs, avg %s', self.section,
                      ', '.join(f'{b.name} {b.bins}x{b.rbw:.1f}Hz' for b in self.bands.values()),
                      self.radiod_status, self.samprate, self.poll_sec, self.averaging)
         except Exception as e:
             with self.life:
                 self.error = f'{type(e).__name__}: {e}'
                 self._last_fail = time.time()
-                log.error('waterfall start failed: %s', self.error)
+                log.error('%s start failed: %s', self.section, self.error)
                 self._stop()
 
     def _stop(self) -> None:
@@ -208,7 +233,7 @@ class WaterfallManager:
                 pass
             self.control = None
         if self.state == 'running':
-            log.info('waterfall stopped')
+            log.info('%s stopped', self.section)
         self.state = 'stopped'
 
     def _callback(self, band: Band):
@@ -254,7 +279,7 @@ class WaterfallManager:
         (an hour of six bands is ~12 MB of JSON).
         """
         if not self.enabled:
-            return {'enabled': False, 'running': False, 'error': 'waterfall disabled in config'}
+            return {'enabled': False, 'running': False, 'error': f'{self.section} disabled in config'}
         if not self.radiod_status:
             return {'enabled': False, 'running': False, 'error': 'radiod status address unknown'}
         self.last_demand = time.time()
@@ -264,7 +289,7 @@ class WaterfallManager:
                 if self.error and time.time() - self._last_fail < 30:
                     return {'enabled': True, 'running': False, 'error': self.error}
                 self.state = 'starting'
-                threading.Thread(target=self._start_worker, name='waterfall-start',
+                threading.Thread(target=self._start_worker, name=f'{self.section}-start',
                                  daemon=True).start()
             if self.state == 'starting':
                 return {'enabled': True, 'running': False, 'starting': True,

@@ -1780,7 +1780,168 @@ th, td {
   white-space: nowrap;
 }
 
+/* -------------------------------------------------------------
+   11b. FULL HF VIEW, 0-30 MHz (spectrum.html + spectrum.js)
+   ------------------------------------------------------------- */
+
+.sp-card {
+  margin: 0 24px 24px;
+}
+
+/* Strip, trace, waterfall and axis in column 1; UTC time axis in column 2. */
+.sp-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  column-gap: 4px;
+}
+
+.sp-strip {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  height: 34px;
+  overflow: hidden;
+}
+
+.sp-seg {
+  position: absolute;
+  height: 15px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  font: 600 10px/15px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  text-align: center;
+  cursor: zoom-in;
+}
+
+.sp-ham {
+  top: 0;
+  background: var(--c);
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.sp-svc {
+  top: 17px;
+  background: #2a3146;
+  color: var(--text-dim);
+}
+
+.sp-seg:hover,
+.sp-seg:focus-visible {
+  outline: 1px solid var(--accent-strong);
+  z-index: 1;
+}
+
+/* Band names, centred on their band (which may be narrower than the text). */
+.sp-label {
+  position: absolute;
+  transform: translateX(-50%);
+  height: 15px;
+  font: 600 10px/15px var(--font-sans);
+  white-space: nowrap;
+  cursor: zoom-in;
+  z-index: 2;
+}
+
+.sp-ham-label {
+  top: 0;
+  color: #fff;
+  text-shadow: 0 0 2px #000, 0 0 3px #000;
+}
+
+.sp-svc-label {
+  top: 17px;
+  color: var(--text-dim);
+}
+
+.sp-time {
+  position: absolute;
+  top: 17px;
+  height: 17px;
+  transform: translateX(-50%);
+  border-left: 1px dashed #ffe066;
+  padding-left: 2px;
+  font: 9px/17px var(--font-mono);
+  color: #ffe066;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.sp-trace {
+  grid-column: 1;
+  grid-row: 2;
+  display: block;
+  width: 100%;
+  height: 110px;
+  margin-bottom: 2px;
+  background: #05070c;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.sp-canvas-wrap {
+  grid-row: 3;
+}
+
+.sp-canvas {
+  height: clamp(260px, 52vh, 640px);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  image-rendering: pixelated;    /* zoomed in: show the 7.5 kHz bins as they are */
+  touch-action: pan-y;           /* horizontal drags pan the view */
+}
+
+.sp-taxis { grid-row: 3; }
+.sp-axis  { grid-row: 4; }
+
+.sp-axis-unit {
+  position: absolute;
+  right: 0;
+  top: 14px;
+  font: 10px var(--font-mono);
+  color: var(--text-dim);
+}
+
+.sp-axis { height: 28px; }
+
+.sp-dragging { cursor: grabbing; }
+
+.sp-zoom-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.sp-zoom-btns .btn-secondary { min-width: 34px; }
+
+.sp-open-wf {
+  background: none;
+  border: 1px solid var(--accent-strong);
+  border-radius: 999px;
+  color: var(--accent);
+  font: 500 11px var(--font-sans);
+  padding: 1px 8px;
+  cursor: pointer;
+}
+
+.sp-open-wf:hover { background: rgba(0, 170, 255, 0.12); }
+
+.spectrum-page .wf-tip {
+  z-index: 3;
+}
+
 @media (max-width: 560px) {
+  .sp-card {
+    margin: 0 16px 16px;
+  }
+  .sp-body {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
   .wf-grid {
     grid-template-columns: minmax(0, 1fr);
     margin: 0 16px 16px;

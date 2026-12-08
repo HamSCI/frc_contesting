@@ -49,9 +49,12 @@ class Daemon:
         self.last_error: str | None = None
         self.restarts = 0
         self._mongo = None
-        from .waterfall import WaterfallManager
+        from .waterfall import WaterfallManager, fullspan_edges
         from .listen import ListenManager
         self.waterfall = WaterfallManager(cfg, station_env('SIGMOND_RADIOD_STATUS'))
+        # Full HF tab: its own 0-30 MHz channel, started and released on its own.
+        self.fullspan = WaterfallManager(cfg, station_env('SIGMOND_RADIOD_STATUS'),
+                                         section='fullspan', edges=fullspan_edges(cfg))
         self.listen = ListenManager(cfg, station_env('SIGMOND_RADIOD_STATUS'))
 
     @property
@@ -87,6 +90,7 @@ class Daemon:
                 },
                 'station': {'callsign': call, 'grid_square': grid},
                 'waterfall': self.waterfall.status(),
+                'fullspan': self.fullspan.status(),
                 'listen': self.listen.status(),
                 'app_root': str(self.root),
                 'pipeline': {
@@ -177,7 +181,8 @@ class Daemon:
             self.last_probe = time.time()
             self.last_error = err
 
-    def _waterfall_request(self, query: dict) -> tuple[int, dict]:
+    @staticmethod
+    def _spectrum_request(manager, query: dict) -> tuple[int, dict]:
         try:
             since = int(query.get('since', 0))
         except ValueError:
@@ -186,7 +191,7 @@ class Daemon:
             span = float(query['span']) if query.get('span') else None
         except ValueError:
             span = None
-        snap = self.waterfall.snapshot(since, span)
+        snap = manager.snapshot(since, span)
         return (200 if snap.get('running') or snap.get('starting') else 503), snap
 
     def _extra_endpoints(self) -> dict:
@@ -198,7 +203,8 @@ class Daemon:
             return (200, gen) if gen is not None else (404, {'error': 'unknown or expired listener'})
 
         return {
-            '/x/frc-dashboard/waterfall': self._waterfall_request,
+            '/x/frc-dashboard/waterfall': lambda q: self._spectrum_request(self.waterfall, q),
+            '/x/frc-dashboard/fullspan':  lambda q: self._spectrum_request(self.fullspan, q),
             '/x/frc-dashboard/noise':     lambda q: (200, self.waterfall.noise_history()),
             f'{base}/open':      lambda q: L.open(q.get('freq_hz'), q.get('mode')),
             f'{base}/tune':      lambda q: L.tune(q.get('sid'), q.get('freq_hz'), q.get('mode')),
@@ -248,10 +254,12 @@ class Daemon:
             elif time.time() - healthy_since > 120:
                 backoff = 5.0           # stayed up a while: reset restart backoff
             self.waterfall.tick()
+            self.fullspan.tick()
             self.listen.tick()
             self.stop.wait(1.0)
 
         self.waterfall.shutdown()       # remove our spectrum channels from radiod
+        self.fullspan.shutdown()
         self.listen.shutdown()          # ...and any listening channels
         log.info('stopping gunicorn')
         if self.child and self.child.poll() is None:

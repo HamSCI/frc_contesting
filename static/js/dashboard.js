@@ -1,13 +1,14 @@
 /**
  * HamSCI PSWS Contesting Dashboard - combined view tab switching (dashboard.js)
  *
- * Toggles between the Map, Table and Waterfall iframes embedded in both.html.
+ * Toggles between the Map, Table, Bands, States, Waterfall and Full HF
+ * iframes embedded in both.html.
  * Each iframe independently loads its own page; this shell only manages
  * visibility and the address bar.
  *
- * Frames with a data-src (the Waterfall) load on first use, and every frame
- * is told which tab is active via postMessage, so the Waterfall can stop
- * polling (and release its radiod spectrum channels) while it is hidden.
+ * Frames with a data-src (Waterfall, Full HF, ...) load on first use, and
+ * every frame is told which tab is active via postMessage, so the spectrum
+ * tabs can stop polling (and release their radiod channels) while hidden.
  *
  * The address bar describes exactly what is on screen (#62): view=<tab> plus
  * every setting the frames report (see viewstate.js), so the URL can be

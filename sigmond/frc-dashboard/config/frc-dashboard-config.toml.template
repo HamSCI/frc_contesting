@@ -26,6 +26,17 @@ averaging = 2
 idle_timeout_sec = 60
 history_rows = 1800
 
+[fullspan]
+enabled = true
+radiod_status = ""
+lo_hz = 0
+hi_hz = 30000000
+bins = 4000
+poll_sec = 2.0
+averaging = 2
+idle_timeout_sec = 60
+history_rows = 1800
+
 [listen]
 enabled = true
 max_listeners = 2

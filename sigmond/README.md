@@ -268,6 +268,46 @@ To turn it off: `[listen] enabled = false`, then `smd restart frc-dashboard`.
 To turn the tab off: `[waterfall] enabled = false` in
 `/etc/frc-dashboard/frc-dashboard-config.toml`, then `smd restart frc-dashboard`.
 
+## Full HF tab (0–30 MHz)
+
+The **Full HF** tab shows one live waterfall of everything the receiver hears,
+0–30 MHz, with a spectrum trace, a strip naming the amateur bands, the
+shortwave broadcast bands and the WWV/CHU time stations, and click-to-listen
+(the same listen bar; Auto picks AM outside the amateur bands).
+
+```
+radiod ──1 spectrum channel──▶ frc-dashboard supervisor (second WaterfallManager, [fullspan])
+                                     │  /x/frc-dashboard/fullspan
+browser ◀── /api/spectrum ◀──────────┘
+```
+
+* **One channel.** `[fullspan]` (`lo_hz = 0`, `hi_hz = 30000000`, `bins = 4000`)
+  plans to 4000 bins of 7.5 kHz: one 17,280-point FFT per frame (2^7·3^3·5, so
+  5-smooth), centred on 15 MHz. That is about 1/19 of one contest-band FFT
+  (324,000 points at 400 Hz bins), so the whole tab costs radiod less than a
+  single band on the Waterfall tab. For a real (RX-888) front end, radiod
+  skips bins below DC, so a span starting at 0 Hz is safe. Each frame is a
+  16 kB status packet (4000 floats), within radiod's and ka9q-python's 64 kB.
+* **Independent lifecycle.** It is a second `WaterfallManager`, so its channel
+  starts when the Full HF tab polls and is removed 60 s after it stops,
+  whether or not the Waterfall tab is open. `frc-dashboard status --json`
+  shows it as `fullspan`.
+* **Zoom is a crop.** Scroll/drag zoom and the band presets crop the 0–30 MHz
+  row in the browser; they never retune radiod. The resolution stays 7.5 kHz,
+  enough to see which bands are open and where the activity is, not to read
+  individual signals. Zoomed into a contest band, the tab links to the
+  Waterfall tab's narrow channel for detail. When zoomed out, each screen
+  column shows the strongest bin it covers, so narrow carriers stay visible.
+* **Memory.** 1800 rows × 4000 bins ≈ 7 MB in the supervisor; the browser
+  receives about 5 kB per row.
+
+**Not yet measured on the station:** `filter_drops` and radiod CPU with the
+tab open (expected negligible from the FFT size), and whether the RX-888's
+anti-alias filter leaves the top few MHz usable. Measure as for `[waterfall]`
+before relying on it during a contest.
+
+To turn the tab off: `[fullspan] enabled = false`, then `smd restart frc-dashboard`.
+
 ## Files
 
 ```

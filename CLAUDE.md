@@ -46,6 +46,7 @@ This documentation serves to:
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live CW/RTTY decoding in the listen bar (branch cw-rtty-decoder) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live FT8/FT4 decoding in the listen bar (branch browser-ft8-ft4-decoding) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #76: waterfall band-plan/marker/axis alignment (branch fix-76-waterfall-alignment) | Owen Ruzanski |
+| December 8, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Full HF tab: one 0–30 MHz waterfall from a single radiod spectrum channel | Owen Ruzanski |
 
 ### Current Model
 
@@ -866,6 +867,36 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
   - the upper label ends at the canvas edge;
   - the FT8 marker is within 0.1 px of its frequency (production before the fix: 12.2 px).
 
+---
+
+### Session 23: Full HF Tab, 0–30 MHz Waterfall
+**Date**: December 8, 2026
+**Model**: Claude Opus 5.5 (claude-opus-5-5)
+**Contributor**: Owen Ruzanski (KD3ALD)
+**Scope**: A new dashboard tab with one waterfall of the whole receiver range, 0–30 MHz. Not committed or deployed.
+
+**Activities**:
+- **Supervisor.** `WaterfallManager` takes a config section and band edges, so a second instance owns one `[fullspan]` channel (0–30 MHz, `bins = 4000`) with its own start/idle-release, at `/x/frc-dashboard/fullspan`. `plan_band` gives 4000 × 7.5 kHz: a 17,280-point, 5-smooth FFT, about 1/19 of one contest-band FFT. ka9q-radio's `spectrum.c` was read to confirm that a real front end skips bins below DC (so a span from 0 Hz is safe) and that 4000 float bins (16 kB) fit radiod's and ka9q-python's 64 kB status packets. Config template, `help.toml` and `validate` were updated, with 3 new unit tests (28 pass).
+- **Flask.** The `/spectrum` page and the `/api/spectrum` relay; `_spectrum_relay` is shared with `/api/waterfall`.
+- **Page** (`templates/spectrum.html`, `static/js/spectrum.js`):
+  - a spectrum trace and waterfall, with each screen column showing the strongest bin it covers;
+  - a strip of ham bands, shortwave broadcast bands and WWV/CHU, with labels placed by available room;
+  - scroll zoom, drag pan, band presets, and a "… in detail ›" link to the Waterfall tab;
+  - hover readout naming the band or service;
+  - settings and zoom in the URL (`hf*` params).
+  A **Full HF** tab in `both.html` loads lazily and idles while hidden.
+- **Listen bar.** Moved into `templates/partials/listen_bar.html`, shared with the Waterfall tab. `listen.js` now labels the band from `CONFIG.bands` (not the page's channels), and Auto picks AM outside the ham bands, snapped to 5 kHz.
+- **Verified** with headless Chrome (Playwright) on a local mock server: the real blueprints with a synthetic 0–30 MHz source. 37/37 checks passed at 1500 and 600 px:
+  - strip, trace, waterfall and axis edges equal;
+  - the 10 MHz carrier at its exact pixel;
+  - strip/wheel/drag zoom, with no listen on drag;
+  - WWV click → AM 10.0000 MHz, and 40 m click → CW;
+  - hidden-tab idle and resume;
+  - shared-link restore.
+  No page errors.
+
+**Not done**: deployment, and measuring radiod `filter_drops`/CPU with the tab open (see sigmond/README.md § Full HF tab). The 7.5 kHz resolution is fixed: zoom only crops. A KiwiSDR-style server-side zoom channel would be the next step if finer detail is wanted.
+
 ## Version History
 
 | Version | Date | Changes | Model Used |
@@ -888,6 +919,7 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
 | 2.5 | November 16, 2026 | Added Session 18: live CW/RTTY decoding (branch cw-rtty-decoder) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.6 | November 16, 2026 | Added Session 19: live FT8/FT4 decoding (branch browser-ft8-ft4-decoding) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.7 | November 16, 2026 | Added Session 20: issue #76 waterfall alignment fix | Claude Opus 5.5 (claude-opus-5-5) |
+| 3.0 | December 8, 2026 | Added Session 23: Full HF (0–30 MHz) tab | Claude Opus 5.5 (claude-opus-5-5) |
 
 ---
 

@@ -1,5 +1,8 @@
 """
-Waterfall tab: live spectrum waterfalls for the six contest bands.
+Waterfall and Full HF tabs: live spectrum waterfalls from radiod.
+
+The Waterfall tab shows the six contest bands; the Full HF tab (/spectrum)
+shows the whole receiver range (0-30 MHz) from one wider channel.
 
 The spectrum data comes from radiod (ka9q-radio) through the frc-dashboard
 sigmond supervisor, which owns the radiod spectrum channels.  Gunicorn runs
@@ -48,6 +51,26 @@ def waterfall_view():
     return render_template('waterfall.html')
 
 
+def _spectrum_relay(endpoint, what):
+    """Relay a spectrum-rows request (since/span) to a supervisor endpoint."""
+    try:
+        since = max(0, int(request.args.get('since', '0')))
+    except ValueError:
+        since = 0
+    try:
+        span = max(0.0, float(request.args.get('span', '0')))
+    except ValueError:
+        span = 0.0
+    query = f'since={since}' + (f'&span={span:g}' if span else '')
+    try:
+        status, payload = _control_get(f'/x/frc-dashboard/{endpoint}?{query}')
+    except (OSError, ValueError, IndexError) as e:
+        return jsonify({'running': False,
+                        'error': f'{what} service unavailable ({e.__class__.__name__}); '
+                                 'it runs inside the frc-dashboard sigmond service'}), 503
+    return jsonify(payload), status
+
+
 @waterfall_bp.route('/api/waterfall')
 def waterfall_data():
     """
@@ -61,22 +84,23 @@ def waterfall_data():
         JSON: {"running", "seq", "db_min", "db_max", "bands": {name: {lo_hz,
         hi_hz, bins, rows: [[seq, epoch, base64 uint8 row], ...]}}}
     """
-    try:
-        since = max(0, int(request.args.get('since', '0')))
-    except ValueError:
-        since = 0
-    try:
-        span = max(0.0, float(request.args.get('span', '0')))
-    except ValueError:
-        span = 0.0
-    query = f'since={since}' + (f'&span={span:g}' if span else '')
-    try:
-        status, payload = _control_get(f'/x/frc-dashboard/waterfall?{query}')
-    except (OSError, ValueError, IndexError) as e:
-        return jsonify({'running': False,
-                        'error': f'waterfall service unavailable ({e.__class__.__name__}); '
-                                 'it runs inside the frc-dashboard sigmond service'}), 503
-    return jsonify(payload), status
+    return _spectrum_relay('waterfall', 'waterfall')
+
+
+@waterfall_bp.route('/spectrum')
+def spectrum_view():
+    """Full HF view: one waterfall of the whole receiver range (0-30 MHz)."""
+    return render_template('spectrum.html')
+
+
+@waterfall_bp.route('/api/spectrum')
+def spectrum_data():
+    """
+    Spectrum rows for the Full HF view: the same format as /api/waterfall,
+    with one band, "hf", spanning [fullspan] lo_hz..hi_hz (0-30 MHz).
+    Its radiod channel exists only while this endpoint is being polled.
+    """
+    return _spectrum_relay('fullspan', 'Full HF spectrum')
 
 
 # ── click-to-listen ─────────────────────────────────────────────────────────
