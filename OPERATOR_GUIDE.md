@@ -502,6 +502,16 @@ HamSCI Personal Space Weather Station Project — https://hamsci.org/
 
 ---
 
+## Credits and Funding
+
+The dashboard was built for the [Frankford Radio Club](https://www.gofrc.org/) with [W3USR](https://www.scranton.edu/w3usr) (University of Scranton) and [HamSCI](https://hamsci.org/). The **About** button in the dashboard header shows these credits too.
+
+- **Developer:** Owen Ruzanski, KD3ALD (primary developer), in collaboration with Nathaniel Frissell, W2NAF, and Bud Trench, AA3B
+- **Funding:** Frankford Radio Club (FRC); Amateur Radio Digital Communications (ARDC); NASA 80NSSC25K7026; NSF AGS-2432821, AGS-2432822, AGS-2432824 and AGS-2432823
+- **AI assistance:** developed with assistance from Claude (Anthropic), mainly Claude Opus 5.5 (`claude-opus-5-5`). See [CLAUDE.md](CLAUDE.md) for every model used.
+
+---
+
 ## Version History
 
 | Version | Date | Changes |

@@ -118,5 +118,19 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => { copyBtn.textContent = "Copy link"; }, 1500);
   });
 
+  // About / credits panel (#77)
+  const about = document.getElementById("aboutOverlay");
+  const aboutBtn = document.getElementById("aboutBtn");
+  const closeAbout = () => { about.classList.remove("open"); aboutBtn.focus(); };
+  aboutBtn?.addEventListener("click", () => {
+    about.classList.add("open");
+    document.getElementById("aboutClose").focus();
+  });
+  document.getElementById("aboutClose")?.addEventListener("click", closeAbout);
+  about?.addEventListener("click", e => { if (e.target === about) closeAbout(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && about?.classList.contains("open")) closeAbout();
+  });
+
   activate(new URLSearchParams(window.location.search).get("view") || "map", false);
 });
