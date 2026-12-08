@@ -961,11 +961,26 @@ server {
 
 ## License and Acknowledgments
 
+<p>
+  <a href="https://www.gofrc.org/"><img src="static/img/logos/frc-logo.png" alt="Frankford Radio Club" height="64"></a> &nbsp;
+  <a href="https://www.scranton.edu/w3usr"><img src="static/img/logos/w3usr-logo-512.png" alt="W3USR" height="64"></a> &nbsp;
+  <a href="https://hamsci.org/"><img src="static/img/logos/hamsci-logo-black.svg" alt="HamSCI" height="40"></a>
+</p>
+
+### Credits
+
+- **Owen Ruzanski, KD3ALD**: primary developer
+- In collaboration with **Nathaniel Frissell, W2NAF**, and **Bud Trench, AA3B**
+- **AI assistance**: developed with assistance from Claude (Anthropic), mainly Claude Opus 5.5 (`claude-opus-5-5`). Every model used is listed in [CLAUDE.md](CLAUDE.md).
+
+The dashboard shows the same credits and funding under the **About** button in its header.
+
 ### Funding and Support
 
 This project is supported by:
 - Frankford Radio Club (FRC)
-- NSF Grants AGS-2432822, AGS-2432824, and AGS-2432823
+- NASA 80NSSC25K7026
+- NSF AGS-2432821, AGS-2432822, AGS-2432824, and AGS-2432823
 - Amateur Radio Digital Communications (ARDC)
 - HamSCI Community
 - WSPRDaemon and TAPR Communities

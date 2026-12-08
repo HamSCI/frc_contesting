@@ -46,6 +46,7 @@ This documentation serves to:
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live CW/RTTY decoding in the listen bar (branch cw-rtty-decoder) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live FT8/FT4 decoding in the listen bar (branch browser-ft8-ft4-decoding) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #76: waterfall band-plan/marker/axis alignment (branch fix-76-waterfall-alignment) | Owen Ruzanski |
+| November 18, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #77: FRC/W3USR/HamSCI logos, About panel, credits and funding | Owen Ruzanski |
 
 ### Current Model
 
@@ -402,6 +403,7 @@ for already-stored spots.
 
 **Funding**:
 - Frankford Radio Club (FRC)
+- NASA 80NSSC25K7026
 - NSF Grants AGS-2432821, AGS-2432822, AGS-2432824, and AGS-2432823
 - Amateur Radio Digital Communications (ARDC)
 
@@ -866,6 +868,24 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
   - the upper label ends at the canvas edge;
   - the FT8 marker is within 0.1 px of its frequency (production before the fix: 12.2 px).
 
+---
+
+### Session 22: Acknowledgments, Credits and Logos (Issue #77)
+**Date**: November 18, 2026
+**Model**: Claude Opus 5.5 (claude-opus-5-5)
+**Contributor**: Owen Ruzanski (KD3ALD)
+**Scope**: Put the FRC, W3USR and HamSCI logos, the credits and the funding line on the dashboard and in the docs, as asked in #77.
+
+**Activities**:
+- The brand reads "Frankford Radio Club – HamSCI Contesting Dashboard", the name FRC asked for (an earlier "HamSCI · FRC PSWS Dashboard" was deployed to W3USR-06 the same day).
+- A compact footer on every tab repeats the three logos, the credits, the funding and the AI note. The header now wraps onto two rows below 1280 px so the longer name never pushes the settings off-screen.
+- `static/img/logos/` comes from W2NAF's handoff branch `acknowledgment-logos` (`bcf51ca`). The FRC logo (`frc-logo.png`) is the keystone badge from the logo FRC supplied, with a transparent background.
+- The header in `both.html` shows the FRC, W3USR and HamSCI logos side by side, each linked to its organization. An **About** button opens a panel with the credits, funding and AI note. Both are in the shell, so they appear on every tab.
+- Headless Chrome on a local mock checked the header at 1500, 1024, 820 and 600 px and checked the About panel. No external requests are added.
+- `README.md` has logos, credits and the full funding list (NASA 80NSSC25K7026 and AGS-2432821 added). `OPERATOR_GUIDE.md` has a Credits and Funding section. The funding list in this file now includes NASA.
+
+ARDC is listed as a funder on the dashboard and in the docs too, at the developer's direction (#77 itself lists only FRC, NASA and NSF).
+
 ## Version History
 
 | Version | Date | Changes | Model Used |
@@ -888,6 +908,7 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
 | 2.5 | November 16, 2026 | Added Session 18: live CW/RTTY decoding (branch cw-rtty-decoder) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.6 | November 16, 2026 | Added Session 19: live FT8/FT4 decoding (branch browser-ft8-ft4-decoding) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.7 | November 16, 2026 | Added Session 20: issue #76 waterfall alignment fix | Claude Opus 5.5 (claude-opus-5-5) |
+| 2.9 | November 18, 2026 | Added Session 22: #77 logos, credits and funding | Claude Opus 5.5 (claude-opus-5-5) |
 
 ---
 

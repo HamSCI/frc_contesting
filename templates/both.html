@@ -2,14 +2,20 @@
 <html lang="en" class="dashboard-page">
 <head>
   <meta charset="UTF-8">
-  <title>PSWS Contesting Dashboard</title>
+  <title>Frankford Radio Club – HamSCI Contesting Dashboard</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body class="dashboard-page">
 
   <nav class="dash-nav">
-    <div class="dash-brand">HamSCI PSWS Dashboard<span class="dash-brand-sub">Contesting &amp; DXing</span></div>
+    <div class="dash-brand" title="Built for the Frankford Radio Club on the HamSCI Personal Space Weather Station network">Frankford Radio Club – HamSCI Contesting Dashboard<span class="dash-brand-sub">Contesting &amp; DXing</span></div>
+    <!-- Sponsor/partner logos (#77), vendored under static/img/logos (FR-OFF-06). -->
+    <div class="dash-logos">
+      <a class="dash-logo" href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="45" height="40"></a>
+      <a class="dash-logo" href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="36" height="36"></a>
+      <a class="dash-logo" href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI, Ham Radio Science Citizen Investigation"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="22"></a>
+    </div>
     <div class="dash-tabs">
       <button class="dash-tab-btn active" data-target="map-frame" data-view="map">Map</button>
       <button class="dash-tab-btn" data-target="table-frame" data-view="table">Table</button>
@@ -25,7 +31,34 @@
       </select>
     </label>
     <button id="copyLink" class="dash-link-btn" type="button" title="Copy a link to this exact view and settings">Copy link</button>
+    <button id="aboutBtn" class="dash-link-btn" type="button" title="Credits and funding">About</button>
   </nav>
+
+  <!-- About / credits panel (#77) -->
+  <div id="aboutOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal-box about-box">
+      <div class="modal-header">
+        <h2 id="aboutTitle">About this dashboard</h2>
+        <button id="aboutClose" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="about-logos">
+        <a href="https://www.gofrc.org/" target="_blank" rel="noopener"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="67" height="60"></a>
+        <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="56" height="56"></a>
+        <a href="https://hamsci.org/" target="_blank" rel="noopener"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="32"></a>
+      </div>
+      <p>The Frankford Radio Club – HamSCI Contesting Dashboard shows HF propagation heard by this station's
+        Personal Space Weather Station receiver, for <a href="https://www.gofrc.org/" target="_blank" rel="noopener">Frankford Radio Club</a> contesters.</p>
+      <h3>Credits</h3>
+      <p><strong>Owen Ruzanski, KD3ALD</strong>, primary developer, in collaboration with
+        <strong>Nathaniel Frissell, W2NAF</strong>, and <strong>Bud Trench, AA3B</strong>.
+        <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener">W3USR</a>, University of Scranton.</p>
+      <h3>Funding</h3>
+      <p>Frankford Radio Club (FRC); Amateur Radio Digital Communications (ARDC); NASA 80NSSC25K7026; NSF AGS-2432821, AGS-2432822, AGS-2432824 and AGS-2432823.</p>
+      <h3>AI assistance</h3>
+      <p>Developed with assistance from Claude (Anthropic), mainly Claude Opus 5.5 (<code>claude-opus-5-5</code>).
+        Every model used is listed in the project's CLAUDE.md.</p>
+    </div>
+  </div>
 
   <!-- Space weather (#73): optional, server-fetched from NOAA SWPC; plus this
        station's own PSWS measurements (#74). Click to expand. -->
@@ -45,6 +78,20 @@
     <!-- Loaded on first use: it opens radiod spectrum channels while watched. -->
     <iframe id="waterfall-frame" class="dash-frame" data-view="waterfall" data-src="/waterfall{{ qs }}"></iframe>
   </div>
+
+  <!-- Acknowledgments footer (#77): same logos and credits as the header and About panel. -->
+  <footer class="dash-footer">
+    <div class="dash-footer-logos">
+      <a href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="27" height="24"></a>
+      <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="24" height="24"></a>
+      <a href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="14"></a>
+    </div>
+    <p class="dash-footer-text">
+      <span>Developed by Owen Ruzanski, KD3ALD, with Nathaniel Frissell, W2NAF, and Bud Trench, AA3B.</span>
+      <span>Supported by the Frankford Radio Club; Amateur Radio Digital Communications (ARDC); <span class="nw">NASA 80NSSC25K7026</span>; NSF <span class="nw">AGS-2432821</span>, <span class="nw">AGS-2432822</span>, <span class="nw">AGS-2432824</span> and <span class="nw">AGS-2432823</span>.</span>
+      <span>Developed with assistance from Claude (Anthropic), Opus 5.5 (<code>claude-opus-5-5</code>).</span>
+    </p>
+  </footer>
 
   <script src="js/config.js"></script>
   <script src="js/dashboard.js"></script>
