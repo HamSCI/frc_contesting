@@ -944,6 +944,8 @@ ARDC is listed as a funder on the dashboard and in the docs too, at the develope
 
 **Not done**: deployment, and measuring radiod `filter_drops`/CPU with the tab open (see sigmond/README.md § Full HF tab). The 7.5 kHz resolution is fixed: zoom only crops. A KiwiSDR-style server-side zoom channel would be the next step if finer detail is wanted.
 
+**Later the same day**: the branches were split per feature (`full-hf-spectrum`, `sweepstakes-sections`, `acknowledgments-77`), merged into `dashboard-integration` and pushed. The top-level README was brought up to date on `dashboard-integration`. It now has the FRC name and logos, a tab-by-tab feature table, both ingest paths (sigmond and WSPRDaemon) in the architecture and data flow, Waterfall and click-to-listen sections, and the current spot schema. Stale troubleshooting (ExtraMarkers, a CDN suggestion that broke offline-first) was replaced. All internal links were checked.
+
 ## Version History
 
 | Version | Date | Changes | Model Used |

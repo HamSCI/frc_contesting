@@ -1,9 +1,24 @@
-# HamSCI Contesting and DXing Dashboard
+# Frankford Radio Club – HamSCI Contesting Dashboard
+
+<p>
+  <a href="https://www.gofrc.org/"><img src="static/img/logos/frc-logo.png" alt="Frankford Radio Club" height="56"></a> &nbsp;
+  <a href="https://www.scranton.edu/w3usr"><img src="static/img/logos/w3usr-logo-512.png" alt="W3USR" height="56"></a> &nbsp;
+  <a href="https://hamsci.org/"><img src="static/img/logos/hamsci-logo-black.svg" alt="HamSCI" height="36"></a>
+</p>
 
 **Authors:** Owen Ruzanski (KD3ALD), Liam Miller (KD3BVX), Nathaniel Frissell (W2NAF)
 **Organization:** University of Scranton (W3USR), Frankford Radio Club
 **Project:** HamSCI Personal Space Weather Station Dashboard Development
-**Last Updated:** March 2026
+**Last Updated:** December 2026
+
+A real-time web dashboard that shows contesters which HF bands are open, where to and how well, from the
+WSPR, FT8 and FT4 signals a HamSCI Personal Space Weather Station (PSWS) receiver hears, plus live
+waterfalls and click-to-listen audio from the station's own SDR. It runs entirely on the station's LAN,
+with no internet required.
+
+- **Operators:** start with the [Operator Guide](OPERATOR_GUIDE.md).
+- **Installing on a sigmond / ka9q-radio station** (recommended): see [sigmond/README.md](sigmond/README.md).
+- **Installing with WSPRDaemon:** see [Installation](#installation) and [WSPRDaemon Integration](#wsprdaemon-integration) below.
 
 ---
 
@@ -11,14 +26,18 @@
 
 1. [Project Overview](#project-overview)
 2. [System Architecture](#system-architecture)
-3. [Installation](#installation)
-4. [Configuration](#configuration)
-5. [API Documentation](#api-documentation)
-6. [Frontend Components](#frontend-components)
-7. [Database Schema](#database-schema)
-8. [Development Guide](#development-guide)
-9. [Deployment](#deployment)
-10. [Troubleshooting](#troubleshooting)
+3. [Security Notice](#security-notice)
+4. [Installation](#installation)
+5. [Configuration](#configuration)
+6. [API Documentation](#api-documentation)
+7. [Frontend Components](#frontend-components)
+8. [Database Schema](#database-schema)
+9. [Development Guide](#development-guide)
+10. [Deployment](#deployment)
+11. [Troubleshooting](#troubleshooting)
+12. [Additional Resources](#additional-resources)
+13. [License and Acknowledgments](#license-and-acknowledgments)
+14. [Contact Information](#contact-information)
 
 ---
 
@@ -26,23 +45,38 @@
 
 ### Purpose
 
-The HamSCI Contesting and DXing Dashboard is a real-time web application designed to help amateur radio operators optimize their HF transmissions during contests and DX operations. The dashboard visualizes propagation data from the HamSCI Personal Space Weather Station (PSWS) network, which collects WSPR, FT8, and FT4 digital mode spots.
+The Frankford Radio Club – HamSCI Contesting Dashboard is a real-time web application that helps amateur
+radio operators optimize their HF transmissions during contests and DX operations. It visualizes
+propagation data from a HamSCI Personal Space Weather Station (PSWS) receiver, which decodes WSPR, FT8 and
+FT4 spots on every HF band. On ka9q-radio stations it also shows the receiver's live spectrum and lets you
+listen to it.
 
 ### Key Features
 
-- **Real-time propagation visualization** on an interactive map: a great-circle (azimuthal equidistant) map centred on the station by default, or Mercator
-- **Band chips**: any combination of bands (All / Contest / Clear presets), labelled by frequency (`14 MHz`) with the ham name secondary, highest band first everywhere
-- **Mode shapes**: colour = band, shape = mode (WSPR circle, FT8 square, FT4 triangle); mode filters generated from one mode table
-- **Geographic filtering** by country, continent, CQ zone, and ITU zone
-- **Gray line**: solar terminator with civil/nautical/astronomical twilight, computed locally
-- **Tabular view** showing band openings by geographic region
-- **Bands view**: one card per band with a station-centred direction map, an Open/Marginal/Closed status, a 60-min spot-rate sparkline and a mini waterfall
-- **States view**: US states and Canadian provinces heard per band, and which are missing (ARRL Sweepstakes)
-- **Live band waterfalls** of the 6 contest bands, from radiod (ka9q-radio) on sigmond stations, with a UTC time axis, 5-60 min span, per-viewer band order/zoom (CW/SSB/RTTY segments); click one to listen (USB/LSB/CW/AM), with live **CW, RTTY, FT8 and FT4 decoding** in the browser
-- **Space weather** (optional, needs internet at the server): NOAA SWPC X-ray, solar wind, IMF, Kp, SFI, protons, R/S/G scales and alerts on every tab, plus an aurora overlay
-- **Local PSWS**: this station's own WWV/WWVH Doppler (hf-timestd), farthest spot per band and band noise floors; no internet needed
-- **Auto-reload** every 5 min by default, without reloading the page
-- **Shareable links**: every setting, and the open tab, is kept in the URL
+The dashboard (`/`) is one page of tabs; each tab also works on its own URL.
+
+| Tab | What it shows |
+|---|---|
+| **Map** | Spots on a great-circle (azimuthal equidistant) map centred on the station by default, or Mercator. Colour = band, shape = mode (WSPR circle, FT8 square, FT4 triangle). Band chips (any combination; All / Contest / Clear), country / continent / CQ zone / ITU zone / mode filters, CQ and ITU zone outlines, the gray line with twilight bands, and an optional aurora overlay. |
+| **Table** | Spots per geographic region (from CQ zone) × band, with cells above a threshold highlighted. |
+| **Bands** | One card per band: Open / Marginal / Closed status, a 60-min spot-rate sparkline, busiest heading and trend, a station-centred direction map and a mini waterfall. |
+| **States** | ARRL November Sweepstakes: the 85 ARRL/RAC sections heard on each SS band, the missing ones, distinct stations per section and a "try <band>" hint. |
+| **Waterfall** | Live waterfalls of the six contest bands (160/80/40/20/15/10 m) from radiod, with FT8/FT4/WSPR dial markers, CW/SSB/RTTY segment zoom and a 5–60 min UTC time axis. |
+| **Full HF** | One live waterfall of everything the receiver hears, 0–30 MHz, with a spectrum trace and a strip naming the ham bands, shortwave broadcast bands and WWV/CHU. |
+
+Across the dashboard:
+
+- **Click-to-listen** (Waterfall and Full HF): click a signal to hear it (USB / LSB / CW / AM) in the
+  browser, with live **CW, RTTY, FT8 and FT4 decoding** of what you hear.
+- **Space weather** (optional; needs internet at the server): NOAA SWPC X-ray, solar wind, IMF, Kp, SFI,
+  protons, R/S/G scales and alerts, plus an aurora overlay.
+- **Local PSWS**: this station's own WWV/WWVH Doppler (hf-timestd), farthest spot per band and band noise
+  floors; no internet needed.
+- **Auto-reload** every 5 min by default, without reloading the page.
+- **Shareable links**: every setting, and the open tab, is kept in the URL (**Copy link** button).
+- **Band labels** by frequency (`14 MHz`), wavelength (`20 m`) or both, highest band first everywhere.
+- **Offline-first**: every library, map layer and boundary file is served from this repository.
+- **About** panel with credits and funding.
 
 ### Project Goals
 
@@ -63,84 +97,77 @@ The HamSCI Contesting and DXing Dashboard is a real-time web application designe
 ### Technology Stack
 
 **Backend:**
-- Python 3.x
-- Flask 2.x (web framework)
-- MongoDB (database)
-- PyMongo (database driver)
-- Additional libraries: maidenhead, geopandas, shapely, geopy
+- Python 3.x and Flask, served by gunicorn in production
+- MongoDB with PyMongo
+- maidenhead, geopandas, shapely and geopy for grid squares and geographic lookups
+- On sigmond stations: [ka9q-python](https://github.com/mijahauan/ka9q-python) in the `frc-dashboard`
+  supervisor, for radiod spectrum and audio channels
 
-**Frontend:**
-- HTML5/CSS3
-- JavaScript (ES6+)
-- Leaflet.js 1.9.4 (interactive maps, vendored locally in `static/vendor/leaflet/`)
-- [Leaflet.ExtraMarkers](https://github.com/coryasilva/Leaflet.ExtraMarkers) (custom marker icons)
-- Turf.js (geospatial analysis, vendored locally)
+**Frontend** (plain JavaScript, no build step, everything vendored locally):
+- HTML5 / CSS3 / JavaScript (ES6+)
+- Leaflet.js 1.9.4 (`static/vendor/leaflet/`) with a custom azimuthal equidistant projection
+- Turf.js (geospatial analysis)
+- Canvas for spot symbols, waterfalls and spectrum traces
+- In-browser decoders: CW and RTTY (`decoders.js`) and FT8/FT4 (`ft8.js`, a port of ft8_lib)
 
 **Data Sources:**
-- MongoDB database running WSPRDaemon
-- GeoJSON boundary files (countries, continents, CQ zones, ITU zones)
+- MongoDB `wspr_db.spots`, filled by either `frc-spot-store` (sigmond) or `storedb` (WSPRDaemon)
+- radiod (ka9q-radio) spectrum and audio channels, through the `frc-dashboard` supervisor (sigmond only)
+- GeoJSON boundary files (countries, continents, CQ zones, ITU zones, ARRL/RAC sections)
+- Optional: NOAA SWPC (space weather) and hf-timestd (WWV/WWVH Doppler)
 
 ### Architecture Diagram
 
+There are two ways to get spots into MongoDB. The waterfalls and click-to-listen need the sigmond path.
+
 ```
-┌─────────────────────────────────────────────┐
-│         Your PSWS Receiver                  │
-│  RX-888 SDR + KA9Q-radio + WSPRDaemon      │
-│  Decodes WSPR/FT8/FT4 on all HF bands      │
-└─────────────────┬───────────────────────────┘
-                  │
-                  ↓
-┌─────────────────────────────────────────────┐
-│        MongoDB Database Server              │
-│              wspr_db.spots                  │
-│  Stores: callsign, grid, frequency, SNR,    │
-│          date, time, mode, drift            │
-└─────────────────┬───────────────────────────┘
-                  │
-                  ↓
-┌─────────────────────────────────────────────┐
-│       Flask Backend (app.py)                │
-│  routes/views.py:                           │
-│    /          → both.html (combined view)   │
-│    /map       → index_ft.html (map)         │
-│    /table     → table_ft.html (table)       │
-│  routes/api.py:                             │
-│    /config    → JSON receiver config        │
-│    /spots     → JSON API (map data)         │
-│    /tbspots   → JSON API (table data)       │
-│  services/spots.py  — DB queries            │
-│  services/geo.py    — CQ zone lookups       │
-│  utils/bands.py     — frequency→band        │
-└─────────────────┬───────────────────────────┘
-                  │
-                  ↓
-┌─────────────────────────────────────────────┐
-│         Frontend JavaScript                 │
-│  ┌──────────────┐  ┌───────────────┐       │
-│  │  map_ft.js   │  │  table_ft.js  │       │
-│  │  (735 lines) │  │  (223 lines)  │       │
-│  │  - Leaflet   │  │  - Regional   │       │
-│  │  - Filtering │  │    aggregation│       │
-│  │  - Markers   │  │  - Band matrix│       │
-│  └──────────────┘  └───────────────┘       │
-└─────────────────────────────────────────────┘
-                  │
-                  ↓
-┌─────────────────────────────────────────────┐
-│        User's Web Browser                   │
-│  Interactive map or table view with         │
-│  real-time spot updates every 2-30 min      │
-└─────────────────────────────────────────────┘
+┌───────────────────────────── PSWS receiver ─────────────────────────────┐
+│  RX-888 SDR + ka9q-radio (radiod)                                       │
+│                                                                         │
+│  sigmond station (recommended)          WSPRDaemon station              │
+│  wspr-recorder + psk-recorder           WSPRDaemon decodes WSPR/FT8/FT4 │
+│        │ sigmond sink (sink.db)                │                        │
+│        ▼                                       ▼                        │
+│  frc-spot-store ──────────┐          storedb/storedb.sh ──┐             │
+└───────────────────────────┼───────────────────────────────┼─────────────┘
+                            ▼                               ▼
+                   ┌──────────────────────────────────────────────┐
+                   │             MongoDB  wspr_db.spots           │
+                   └──────────────────────┬───────────────────────┘
+                                          │
+┌─────────────────────────────────────────▼───────────────────────────────┐
+│  Flask app (app.py), under gunicorn                                     │
+│   routes/views.py      /  /map  /table  /bands  /states                 │
+│   routes/api.py        /spots  /tbspots  /config  /api/time             │
+│                        /api/spacewx  /api/aurora  /api/psws             │
+│   routes/waterfall.py  /waterfall  /spectrum  /api/waterfall            │
+│                        /api/spectrum  /api/listen/*  ──relay──┐         │
+│   services/  spots.py  geo.py  spacewx.py  psws.py            │         │
+└───────────────────────────────┬───────────────────────────────┼─────────┘
+                                │                               ▼
+                                │      frc-dashboard supervisor (sigmond):
+                                │      control socket; owns the radiod
+                                │      spectrum and audio channels while
+                                │      someone is watching or listening
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│  Browser: both.html (tabs) → map_ft.js, table_ft.js, bands.js,          │
+│  states.js, waterfall.js, spectrum.js, listen.js + decoders             │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Data Flow
 
-1. **Data Collection:** PSWS receiver decodes WSPR/FT8/FT4 spots continuously
-2. **Ingestion:** WSPRDaemon calls `storedb/storedb.sh` after each decode cycle, which upserts spots into MongoDB
-3. **API Request:** Frontend requests spots via `/spots?lastInterval=15`
-4. **Processing:** Backend queries MongoDB for spots in time window, converts grids to coordinates
-5. **Client Filtering:** JavaScript applies band/country/zone/mode filters
-6. **Visualization:** Spots rendered on map with colored markers or in table by region
+1. **Decoding:** the receiver decodes WSPR/FT8/FT4 continuously (sigmond's recorders or WSPRDaemon).
+2. **Ingestion:** `frc-spot-store` tails sigmond's sink, or WSPRDaemon calls `storedb/storedb.sh` after
+   each cycle; either one upserts spots into `wspr_db.spots`.
+3. **API request:** each view asks for the last N minutes, e.g. `/spots?lastInterval=15`.
+4. **Processing:** the backend queries MongoDB for that window and converts grid squares to coordinates.
+5. **Client filtering:** the browser applies band / country / zone / mode filters, so changing a filter
+   never touches the database.
+6. **Visualization:** map symbols, the region table, band cards and section counts.
+7. **Spectrum and audio** (sigmond only): the browser polls `/api/waterfall` or `/api/spectrum`, and Flask
+   relays to the `frc-dashboard` supervisor, which opens radiod channels only while someone watches.
 
 ---
 
@@ -163,7 +190,8 @@ The HamSCI Contesting and DXing Dashboard is a real-time web application designe
 - Python 3.8 or higher
 - MongoDB 4.x or higher
 - Modern web browser (Chrome, Firefox, Safari, Edge)
-- PSWS receiver system (RX-888 + KA9Q-radio + WSPRDaemon)
+- PSWS receiver system: RX-888 + ka9q-radio with either sigmond (recommended; needed for the
+  Waterfall and Full HF tabs and click-to-listen) or WSPRDaemon
 
 ### Python Dependencies
 
@@ -201,6 +229,8 @@ All required static data files are included in the repository — no separate do
 - **GeoJSON boundary files** (`static/js/`) — country, continent, CQ zone, and ITU zone polygons used for client-side filtering
 - **Offline basemap** (`static/vendor/basemap/`) — Natural Earth land, country border, and state/province GeoJSON files for the offline map background
 - **Leaflet 1.9.4** (`static/vendor/leaflet/`) — map library and marker images, vendored locally so no CDN is required
+- **ARRL/RAC sections** (`static/vendor/sections/arrl_rac_sections.json`) — the 85 Sweepstakes sections, built by [tools/build_arrl_sections.py](tools/build_arrl_sections.py)
+- **Logos** (`static/img/logos/`) — FRC, W3USR and HamSCI, for the header, About panel and footer
 
 ---
 
@@ -440,7 +470,7 @@ This station's own measurements: `timestd` (hf-timestd WWV/WWVH Doppler and SNR 
 floor kept by the `frc-dashboard` supervisor while the waterfall runs). Each part has `"available": false`
 when its source is missing.
 
-#### GET /map, /table, /bands, /states, /waterfall
+#### GET /map, /table, /bands, /states, /waterfall, /spectrum
 
 The views (each also works on its own, outside the tabbed dashboard at `/`). All accept the setting
 parameters described under [Shareable Links](#shareable-links).
@@ -448,6 +478,15 @@ parameters described under [Shareable Links](#shareable-links).
 ---
 
 ## Frontend Components
+
+### Dashboard Shell (both.html + dashboard.js)
+
+The root page `/` holds the header (logos, tabs, band-label style, **Copy link**, **About**), the
+space-weather / Local PSWS strip ([static/js/spacewx.js](static/js/spacewx.js)), a credits footer and one
+iframe per tab. Map and Table load at once; the other tabs load on first use. Each frame is told when its
+tab is shown or hidden, so the spectrum tabs stop polling, and release their radiod channels, while hidden.
+The address bar always holds `view=` plus every setting the frames report (see
+[Shareable Links](#shareable-links)), and Back / Forward move between tabs.
 
 ### Map View (index_ft.html + map_ft.js)
 
@@ -484,6 +523,26 @@ One card per band (the Map's band selection, or the six contest bands): Open / M
 spot-rate sparkline, the busiest heading and trend, a station-centred direction map (compressed or true
 distance; rim bars = spots per heading), and a mini waterfall from the same spectrum channels as the
 Waterfall tab, with a CW / DIGI / PHONE strip.
+
+### Waterfall View (waterfall.html + waterfall.js)
+
+One live waterfall per contest band (160/80/40/20/15/10 m), newest row at the top, from one radiod
+spectrum channel per band. It has a UTC time axis and a 5–60 min span; rows are drawn at their own
+timestamps, so gaps show as gaps. FT8/FT4/WSPR dial frequencies are marked on each axis. Contrast is auto
+(each band's own noise floor) or manual, with three palettes. Each viewer can reorder, hide and zoom bands
+(Full / CW / SSB / RTTY segments or custom ranges); zoom crops the band's row and costs radiod nothing.
+Hover shows frequency, level and time; click to listen. See
+[sigmond/README.md](sigmond/README.md#waterfall-tab) for the radiod cost measurements behind the defaults.
+
+### Click-to-Listen and Live Decoding (listen.js, decode_ui.js, decoders.js, ft8.js)
+
+Clicking a waterfall or the Full HF view opens one radiod audio channel through the supervisor and plays
+it in the browser (12 kHz, s16le, resampled locally). Auto mode picks CW below each band's phone segment,
+LSB/USB above it, USB on FT8/FT4/WSPR dials and AM outside the ham bands. Use ±100 Hz / ±1 kHz or ←/→ to
+tune, and Esc to stop. The listen bar decodes what you hear, in the browser: CW (adaptive speed), RTTY
+(45.45/50/75 Bd; 170/425/850 Hz shift) and FT8/FT4. The FT8/FT4 decoder is a port of
+[ft8_lib](https://github.com/kgoba/ft8_lib), timed against the server clock (`/api/time`). Both tabs share
+the markup in [templates/partials/listen_bar.html](templates/partials/listen_bar.html).
 
 ### Full HF View (spectrum.html + spectrum.js)
 
@@ -550,25 +609,37 @@ Each document represents one decoded WSPR/FT8/FT4 spot.
   _id: ObjectId("..."),
   callsign: "W1ABC",           // Transmitter callsign
   rx_callsign: "W3USR",        // Receiver callsign
-  grid: "FN42hx",              // 6-character Maidenhead grid square
+  grid: "FN42hx",              // Maidenhead grid square (4 or 6 characters)
   frequency: 14.097062,        // Frequency in MHz
   band: "20m",                 // Band designation
   mode: "wspr",                // Mode: "wspr", "ft8", or "ft4"
-  snr: -15,                    // Signal-to-noise ratio in dB
-  drift: 0,                    // Frequency drift in Hz
-  date: "260107",              // Date in YYMMDD format
-  time: "1430"                 // Time in HHMM UTC format
+  snr: -15,                    // SNR in dB (null for FT8/FT4 from sigmond's decode_ft8)
+  drift: 0,                    // Frequency drift in Hz/minute (WSPR only)
+  power: 23,                   // Transmit power in dBm (WSPR only)
+  dt: -0.70,                   // Decode time offset in seconds
+  sync: 0.78,                  // Decoder sync quality (WSPR only)
+  jobtype: 2,                  // Decoder pass (WSPR via storedb only)
+  date: "260107",              // Date in YYMMDD format (UTC)
+  time: "1430"                 // Time in HHMM format (UTC)
 }
 ```
 
+`frc-spot-store` also writes `ts` (a UTC datetime, used by a 30-day TTL index), `spot_key` (unique
+`mode|slot|call|band`, so re-ingesting never duplicates) and a few provenance fields the dashboard
+ignores. See [sigmond/README.md](sigmond/README.md#data-mapping-sink--wspr_dbspots) for the full mapping.
+
+> **Older data:** before August 3, 2026, `storedb.py` mislabeled columns (`snr` held the sync metric and
+> `drift` held `dt`) and did not store power, drift or jobtype. Documents ingested before then keep those
+> values; there is no retroactive migration.
+
 **Indexes:**
-- Compound index on `(date, time)` for efficient time-based queries
-- Index on `mode` for mode-specific queries
+- `(date, time)` for the time-window queries
+- `spot_key` (unique, sparse) and `ts` (TTL), created by `frc-spot-store`
 
 **Data Source:**
-- Spots are inserted by WSPRDaemon software running on the PSWS receiver
-- Typical rate: 10-100 spots per 2-minute WSPR/FT8 cycle
-- Database retention: Configurable (typically 30-90 days)
+- `frc-spot-store` (sigmond) or `storedb` (WSPRDaemon); see [Architecture Diagram](#architecture-diagram)
+- Typical rate: 10–100 WSPR spots per 2-minute cycle; FT8/FT4 add hundreds per minute on busy bands
+- Retention: 30 days with `frc-spot-store` (configurable); otherwise as configured on the server
 
 ---
 
@@ -585,7 +656,7 @@ frc_contesting/
 ├── routes/                    # Flask route blueprints
 │   ├── views.py               # HTML page routes (/, /map, /table, /bands, /states)
 │   ├── api.py                 # JSON API routes (/spots, /tbspots, /config, /api/time, /api/spacewx, /api/aurora, /api/psws)
-│   └── waterfall.py           # /waterfall, /api/waterfall and /api/listen/* (relay to the sigmond supervisor)
+│   └── waterfall.py           # /waterfall, /spectrum, /api/waterfall, /api/spectrum, /api/listen/* (relay to the supervisor)
 ├── services/                  # Backend business logic
 │   ├── spots.py               # MongoDB queries & spot processing
 │   ├── geo.py                 # CQ zone point-in-polygon lookups
@@ -597,7 +668,7 @@ frc_contesting/
 ├── static/                    # Frontend assets
 │   ├── css/
 │   │   └── style.css          # Central dashboard stylesheet
-│   ├── img/                   # Marker images
+│   ├── img/                   # Leaflet marker images; logos/ (FRC, W3USR, HamSCI)
 │   ├── js/
 │   │   ├── config.js          # Shared JS configuration (band table, modes, regions)
 │   │   ├── utils.js           # Shared JS utilities (geo lookups, grids, mode pills, band selection)
@@ -627,12 +698,20 @@ frc_contesting/
 │       │   ├── leaflet.js
 │       │   ├── leaflet.css
 │       │   └── images/        # Marker icons
-│       └── basemap/           # Natural Earth offline basemap
-│           ├── ne_50m_land.json           # Land mass fill (2.7MB)
-│           ├── ne_50m_admin_0_countries.json  # Country borders (4.5MB)
+│       ├── basemap/           # Natural Earth offline basemap
+│       │   ├── ne_50m_land.json           # Land mass fill (2.7MB)
+│       │   ├── ne_50m_admin_0_countries.json  # Country borders (4.5MB)
 │       │   └── states-50m.json            # State/province borders (1.6MB)
 │       └── sections/
 │           └── arrl_rac_sections.json     # 85 ARRL/RAC sections (470kB, tools/build_arrl_sections.py)
+├── sigmond/                   # sigmond clients for ka9q-radio stations (see sigmond/README.md)
+│   ├── frc-spot-store/        # sigmond sink → MongoDB spot ingestion
+│   ├── frc-dashboard/         # Supervisor: gunicorn + radiod spectrum/audio channels
+│   ├── psk-dt-watchdog/       # Restarts psk-recorder when its FT8 slot timing drifts (W3USR-06)
+│   └── scripts/               # MongoDB setup
+├── tools/
+│   └── build_arrl_sections.py # Builds static/vendor/sections/arrl_rac_sections.json
+├── docs/                      # REQUIREMENTS.md, PROJECT_PLAN.md, Sphinx docs, FRC feature guide (PDF)
 ├── storedb/                   # WSPRDaemon → MongoDB ingestion
 │   ├── storedb.sh             # Shell wrapper called by WSPR_LOGGING_CMD
 │   └── storedb.py             # Reads decoded spots and upserts into MongoDB
@@ -641,7 +720,7 @@ frc_contesting/
 │   ├── index_ft.html          # Map view
 │   ├── table_ft.html          # Table view
 │   ├── bands.html             # Bands view
-│   ├── states.html            # States / provinces view
+│   ├── states.html            # Sweepstakes sections view
 │   ├── waterfall.html         # Waterfall view
 │   ├── spectrum.html          # Full HF (0–30 MHz) view
 │   └── partials/listen_bar.html  # Listen bar shared by Waterfall and Full HF
@@ -705,10 +784,15 @@ python web-ft.py
 ```
 
 **Access Points:**
-- http://localhost:5000/ - Combined view (map + table)
-- http://localhost:5000/map - Map view only
-- http://localhost:5000/table - Table view only
+- http://localhost:5000/ - Tabbed dashboard (all views)
+- http://localhost:5000/map, /table, /bands, /states - Single views
+- http://localhost:5000/waterfall, /spectrum - Spectrum views (these need the `frc-dashboard` supervisor
+  and show "service unavailable" under `python web-ft.py`)
 - http://localhost:5000/spots?lastInterval=15 - Raw JSON data
+
+**Tests:** `pytest tests` (space weather, Local PSWS); `node tests/decoders.test.js` and
+`node tests/ft8.test.js` (decoders, no network); `pytest sigmond/frc-dashboard/tests` and
+`pytest sigmond/frc-spot-store/tests` for the sigmond clients.
 
 ### Making Code Changes
 
@@ -884,15 +968,25 @@ server {
 - Look for CORS errors in browser console
 - Verify Flask static folder is configured correctly
 
-#### Markers Not Appearing
+#### Spots Not Appearing on the Map
 
-**Symptoms:** Map loads but no TX star markers visible
+**Symptoms:** the map loads but shows no spot symbols, while the counter says spots were found
 
 **Debugging:**
-1. Check browser console for JavaScript errors
-2. Verify Leaflet.ExtraMarkers library loaded: `L.ExtraMarkers`
-3. Check marker image files exist in `static/img/`
-4. Verify band color mapping includes all bands in data
+1. Check the browser console for JavaScript errors
+2. Check the band chips and mode pills: a band or mode that is switched off hides its spots
+3. Check the country / continent / zone filters (they apply in the browser)
+4. Spots with an invalid grid square are skipped (see below)
+
+#### Waterfall or Full HF Says "Service Unavailable"
+
+**Cause:** these tabs need the `frc-dashboard` sigmond supervisor, which owns the radiod channels. Under
+`python web-ft.py`, or a plain gunicorn service, `/api/waterfall` and `/api/spectrum` return 503.
+
+**Solutions:**
+- On a sigmond station: `smd status`, then `frc-dashboard status --json` (look at `waterfall` and `fullspan`)
+- Check `enabled` under `[waterfall]` / `[fullspan]` in `/etc/frc-dashboard/frc-dashboard-config.toml`
+- Click-to-listen returns 503 when all `[listen] max_listeners` slots are in use
 
 #### Invalid Grid Squares
 
@@ -932,25 +1026,25 @@ server {
 
 ### Performance Optimization
 
-**Slow Map Loading:**
-- GeoJSON files are large (~18MB total)
-- Consider using CDN for GeoJSON files
-- Implement caching headers in nginx
-- Use compressed versions (.geojson.gz)
+**Slow first map load:**
+- The GeoJSON boundary files are large (~18 MB). They must stay on the dashboard host (the dashboard is
+  offline-first); add caching headers or compression in nginx if you use it.
+- Geographic lookups are cached per location, so later refreshes are fast.
 
-**High Memory Usage:**
-- Leaflet keeps all markers in memory
-- For >1000 spots, consider marker clustering:
+**Slow table on long windows:**
+- The `/tbspots` CQ-zone lookup takes about 1 s per 6,000 spots, so multi-hour FT8 windows are slow. Use a
+  shorter window during busy periods.
+
+**Slow database queries:**
+- Make sure the `(date, time)` index exists (`frc-spot-store` creates it):
   ```javascript
-  var markers = L.markerClusterGroup();
+  db.spots.createIndex({date: 1, time: 1})
   ```
 
-**Slow Database Queries:**
-- Add compound index on (date, time):
-  ```javascript
-  db.spots.createIndex({date: -1, time: -1})
-  ```
-- Consider materialized views for table data
+**radiod load:**
+- The Waterfall and Full HF channels exist only while someone watches. Read
+  [sigmond/README.md § radiod cost](sigmond/README.md#radiod-cost-read-before-changing-waterfall) before
+  changing bins, averaging or poll rates.
 
 ---
 
@@ -959,6 +1053,8 @@ server {
 ### Related Documentation
 
 - [Requirements Document](docs/REQUIREMENTS.md) - Formal requirements specification
+- [sigmond Integration](sigmond/README.md) - Installing and operating on a ka9q-radio / sigmond station
+- [Dashboard Feature Guide](docs/Dashboard_Feature_Guide.pdf) - "What's new" guide for FRC members
 - [Claude AI Assistance Documentation](CLAUDE.md) - AI contribution history and guidelines
 - [Operator Guide](OPERATOR_GUIDE.md) - User guide for radio operators
 - [Contributing Guide](CONTRIBUTING.md) - Developer contribution guidelines
@@ -969,6 +1065,7 @@ server {
 ### External Documentation
 
 - [WSPRDaemon Documentation](http://wsprdaemon.org/) - PSWS software
+- [ka9q-radio](https://github.com/ka9q/ka9q-radio) - Multichannel SDR software (radiod)
 - [Leaflet Documentation](https://leafletjs.com/reference.html) - Map library API
 - [Turf.js Documentation](https://turfjs.org/) - Geospatial analysis library
 
@@ -1027,6 +1124,7 @@ Special thanks to:
 - Bud Trench (AA3B) - Frankford Radio Club mentor
 - Phil Karn (KA9Q) - KA9Q-radio software
 - Rob Robinett (AI6VN) - WSPRDaemon software
+- Kārlis Goba (YL3JG) - ft8_lib (MIT), ported for in-browser FT8/FT4 decoding
 - University of Scranton W3USR Amateur Radio Club
 
 ---
@@ -1044,4 +1142,4 @@ University of Scranton, Department of Physics/Engineering
 
 ---
 
-*Last updated March 2026 as part of the HamSCI PSWS Dashboard Development project.*
+*Last updated December 2026 as part of the HamSCI PSWS Dashboard Development project.*
