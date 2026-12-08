@@ -753,7 +753,17 @@ th, td {
   text-decoration: underline;
 }
 
-/* States / provinces view (#69) */
+/* Sweepstakes sections view (#69) */
+.ss-window {
+  margin: 0 24px 4px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.ss-window.ss-live {
+  color: #86efac;
+}
+
 .states-summary {
   margin: 0 24px 6px;
   font-size: 14px;

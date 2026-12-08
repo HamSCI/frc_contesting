@@ -46,6 +46,7 @@ This documentation serves to:
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live CW/RTTY decoding in the listen bar (branch cw-rtty-decoder) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Live FT8/FT4 decoding in the listen bar (branch browser-ft8-ft4-decoding) | Owen Ruzanski |
 | November 16, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #76: waterfall band-plan/marker/axis alignment (branch fix-76-waterfall-alignment) | Owen Ruzanski |
+| November 18, 2026 | Claude Opus 5.5 | claude-opus-5-5 | States tab → 85 ARRL/RAC Sweepstakes sections | Owen Ruzanski |
 | December 8, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Full HF tab: one 0–30 MHz waterfall from a single radiod spectrum channel | Owen Ruzanski |
 
 ### Current Model
@@ -869,6 +870,29 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
 
 ---
 
+### Session 21: States Tab Reworked for ARRL Sweepstakes Sections
+**Date**: November 18, 2026
+**Model**: Claude Opus 5.5 (claude-opus-5-5)
+**Contributor**: Owen Ruzanski (KD3ALD)
+**Scope**: Make the States tab follow the ARRL November Sweepstakes rules (v2.2), ahead of SS Phone (Nov 21–23). Not deployed (W3USR-06 freeze from Nov 18).
+
+**Activities**:
+- The rows are now the **85 ARRL/RAC sections** (the SS multipliers), not states and provinces. They are grouped by call area, with AK/PAC/PR/VI in a KL7·KH6·KP2·KP4 group and Ontario split into GH/ONE/ONN/ONS. The count of 85 was confirmed against the 2024 SS information package. NYC and Long Island are one section, NLI.
+- `tools/build_arrl_sections.py` builds `static/vendor/sections/arrl_rac_sections.json` (470 kB):
+  - US split states use ARRL's county lists (arrl.org/section-boundaries, fetched today) over Census `cb_2023` counties. The script fails if any county is unassigned or any listed county is not found.
+  - MD and DC are MDC; HI and the Pacific possessions are PAC.
+  - Ontario uses RAC's census-division split (2012, with Hamilton and Niagara moved to GTA in 2020 and GTA renamed GH in 2023). Muskoka and Kawartha Lakes are not named by RAC and are assigned to ONS.
+  - YT, NT and NU are TER.
+  - Spot-checked against 39 cities.
+- Rule-driven behaviour:
+  - Only the six SS bands are shown (rule 2.3); the Map's selection can narrow them.
+  - DX spots are tallied but not counted (rule 2.1).
+  - A **Stations** column gives the distinct calls heard per section (rule 2.2: each station once, regardless of band).
+  - A line gives the next or current SS weekend (CW: first full weekend; Phone: third; 2100Z Sat–0259Z Mon).
+- A grid centre that falls just offshore gets the nearest section within about 50 km, by a vote over probe points.
+- Verified on a local mock server with headless Chrome, with the expected sections, band exclusion, DX and offshore cases. Lookup costs about 0.09 ms per distinct location.
+
+**Open**: confirm the Muskoka and Kawartha Lakes assignment with RAC. Section accuracy is limited by grid-square precision near section lines.
 ### Session 23: Full HF Tab, 0–30 MHz Waterfall
 **Date**: December 8, 2026
 **Model**: Claude Opus 5.5 (claude-opus-5-5)
@@ -919,6 +943,7 @@ The fixes: `plan_band()` picks a 5-smooth `samprate/rbw` from radiod's real samp
 | 2.5 | November 16, 2026 | Added Session 18: live CW/RTTY decoding (branch cw-rtty-decoder) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.6 | November 16, 2026 | Added Session 19: live FT8/FT4 decoding (branch browser-ft8-ft4-decoding) | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.7 | November 16, 2026 | Added Session 20: issue #76 waterfall alignment fix | Claude Opus 5.5 (claude-opus-5-5) |
+| 2.8 | November 18, 2026 | Added Session 21: States tab → ARRL/RAC Sweepstakes sections | Claude Opus 5.5 (claude-opus-5-5) |
 | 3.0 | December 8, 2026 | Added Session 23: Full HF (0–30 MHz) tab | Claude Opus 5.5 (claude-opus-5-5) |
 
 ---
