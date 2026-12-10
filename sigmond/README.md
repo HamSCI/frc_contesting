@@ -301,10 +301,14 @@ browser ◀── /api/spectrum ◀──────────┘
 * **Memory.** 1800 rows × 4000 bins ≈ 7 MB in the supervisor; the browser
   receives about 5 kB per row.
 
-**Not yet measured on the station:** `filter_drops` and radiod CPU with the
-tab open (expected negligible from the FFT size), and whether the RX-888's
-anti-alias filter leaves the top few MHz usable. Measure as for `[waterfall]`
-before relying on it during a contest.
+**Measured on W3USR-06 (2026-12-10):** radiod `filter_drops` summed over all
+channels were 0 in 2 minutes with only the Full HF channel polled, out of 53
+channels including the six Waterfall-tab band channels. The baseline was also 0
+in 2 minutes. radiod CPU read 94.5% with the Full HF channel and 107.5% without
+it, so its cost is inside the ±10% swing from the station's other load. The
+WWV carriers at 10, 15 and 20 MHz stand 6–23 dB above the nearby noise in
+their exact bins. Not yet checked: whether the RX-888's anti-alias filter
+leaves the top few MHz usable.
 
 To turn the tab off: `[fullspan] enabled = false`, then `smd restart frc-dashboard`.
 
