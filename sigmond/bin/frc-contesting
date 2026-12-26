@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+"""frc-contesting: one contract command for the two FRC services.
+
+    frc-contesting version|inventory|validate|status --json
+    frc-contesting config init|edit|show
+
+Each verb runs the same verb of frc-spot-store and frc-dashboard and joins the
+answers.  Standard library only: it needs neither venv.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+CLIENT = 'frc-contesting'
+VERSION = '0.1.0'
+CONTRACT_VERSION = '0.8'
+SERVICES = ('frc-spot-store', 'frc-dashboard')
+BIN_DIR = Path(os.environ.get('FRC_BIN_DIR', '/usr/local/bin'))
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def ask(service, *verb):
+    """(exit code, JSON object or None, why) from one service's own command."""
+    try:
+        r = subprocess.run([str(BIN_DIR / service), *verb, '--json'], capture_output=True,
+                           text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, None, f'{service} {" ".join(verb)}: {e}'
+    try:
+        doc = json.loads(r.stdout)
+    except ValueError:
+        doc = None
+    if not isinstance(doc, dict):
+        tail = (r.stderr or r.stdout).strip().splitlines()[-1:] or ['no output']
+        return r.returncode or 1, None, f'{service} {" ".join(verb)}: {tail[0]}'
+    return r.returncode, doc, ''
+
+
+def git_info():
+    def g(*a):
+        return subprocess.run(['git', '-c', f'safe.directory={ROOT}', '-C', str(ROOT), *a],
+                              capture_output=True, text=True, timeout=3,
+                              check=True).stdout.strip()
+    try:
+        sha = g('rev-parse', 'HEAD')
+        return {'sha': sha, 'short': sha[:7], 'ref': g('rev-parse', '--abbrev-ref', 'HEAD'),
+                'dirty': bool(g('status', '--porcelain'))}
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def show(doc):
+    print(json.dumps(doc, indent=2))
+
+
+def base():
+    return {'client': CLIENT, 'version': VERSION, 'contract_version': CONTRACT_VERSION,
+            'git': git_info()}
+
+
+def named(service, issues):
+    """The service's issues, its name in front of each message."""
+    return [{**i, 'message': f"{service}: {i.get('message', '')}"} for i in issues or []]
+
+
+def cmd_version():
+    show(base())
+    return 0
+
+
+def cmd_inventory():
+    """Exits 0 with JSON whatever a service does (contract s3)."""
+    issues, instances = [], []
+    for service in SERVICES:
+        _, doc, why = ask(service, 'inventory')
+        if doc is None:
+            issues.append({'severity': 'fail', 'instance': 'default', 'message': why})
+            continue
+        issues += named(service, doc.get('issues'))
+        for inst in doc.get('instances') or []:
+            instances.append({**inst, 'service': service})
+    show({**base(), 'config_path': '/etc/frc-dashboard/frc-dashboard-config.toml',
+          'instances': instances, 'deps': {'git': [{'name': 'ka9q-python'}], 'pypi': []},
+          'issues': issues})
+    return 0
+
+
+def cmd_validate():
+    ok, issues = True, []
+    for service in SERVICES:
+        rc, doc, why = ask(service, 'validate')
+        if doc is None:
+            ok = False
+            issues.append({'severity': 'fail', 'instance': 'default', 'message': why})
+            continue
+        ok = ok and rc == 0 and bool(doc.get('ok'))
+        issues += named(service, doc.get('issues'))
+    show({'ok': ok, 'issues': issues})
+    return 0 if ok else 1
+
+
+def cmd_status():
+    services, rc = {}, 0
+    for service in SERVICES:
+        code, doc, why = ask(service, 'status')
+        services[service] = doc if doc is not None else {'state': 'unknown', 'error': why}
+        rc = rc or code
+    show({'service': CLIENT, 'services': services})
+    return rc
+
+
+def cmd_config(verb):
+    if verb == 'show':
+        out, rc = {}, 0
+        for service in SERVICES:
+            code, doc, why = ask(service, 'config', 'show')
+            out[service] = doc if doc is not None else {'error': why}
+            rc = rc or code
+        show(out)
+        return rc
+    rc = 0
+    for service in SERVICES:
+        try:
+            rc = subprocess.call([str(BIN_DIR / service), 'config', verb]) or rc
+        except OSError as e:
+            print(f'{service}: {e}', file=sys.stderr)
+            rc = 1
+    return rc
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog=CLIENT, description=__doc__.split('\n\n')[0])
+    sub = p.add_subparsers(dest='cmd', required=True)
+    for name in ('version', 'inventory', 'validate', 'status'):
+        sub.add_parser(name).add_argument('--json', action='store_true')
+    csub = sub.add_parser('config').add_subparsers(dest='verb', required=True)
+    csub.add_parser('show').add_argument('--json', action='store_true')
+    for name in ('init', 'edit'):
+        c = csub.add_parser(name)
+        c.add_argument('instance', nargs='?')       # sigmond may name one; there is one
+        c.add_argument('--non-interactive', action='store_true')
+        c.add_argument('--reconfig', action='store_true')
+    args = p.parse_args(argv)
+    if args.cmd == 'config':
+        return cmd_config(args.verb)
+    return {'version': cmd_version, 'inventory': cmd_inventory,
+            'validate': cmd_validate, 'status': cmd_status}[args.cmd]()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

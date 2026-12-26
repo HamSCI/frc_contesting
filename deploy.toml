@@ -1,0 +1,104 @@
+# frc-contesting deploy manifest -- sigmond CLIENT-CONTRACT s5.
+#
+# sigmond installs, pins and updates this repository as ONE component,
+# /opt/git/sigmond/frc-contesting.  It runs two services from the one checkout,
+# so the writer and the reader of the spots database never drift apart:
+#
+#   frc-spot-store  sigmond/frc-spot-store   sink.db -> /var/lib/frc/spots.db
+#   frc-dashboard   sigmond/frc-dashboard    the web pages, on a unix socket
+#
+# scripts/install.sh runs both installers.  The two deploy.toml files under
+# sigmond/ describe each service alone; sigmond reads only this one.
+#
+# Visitors reach the pages at /frc/ on station-web's port.  sigmond owns that
+# nginx server block (`smd admin web-front`) and includes the snippet
+# scripts/install.sh renders, snippets/frc-location.conf.
+
+[package]
+name             = "frc-contesting"
+version          = "0.1.0"
+contract_version = "0.8"
+description      = "FRC contesting/DXing dashboard: band openings map and region table from this station's spots, at /frc/"
+license          = "GPL-3.0-or-later"
+
+[contract.config]
+init = ["/usr/local/bin/frc-contesting", "config", "init"]
+edit = ["/usr/local/bin/frc-contesting", "config", "edit"]
+
+[build]
+steps = [
+    "bash scripts/install.sh --build-only",
+]
+produces = [
+    "/opt/git/sigmond/frc-contesting/sigmond/frc-spot-store/venv/bin/frc-spot-store",
+    "/opt/git/sigmond/frc-contesting/sigmond/frc-dashboard/venv/bin/frc-dashboard",
+]
+
+[install]
+user  = "frc"
+group = "frc"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/bin/frc-contesting"
+dst  = "/usr/local/bin/frc-contesting"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-spot-store/venv/bin/frc-spot-store"
+dst  = "/usr/local/bin/frc-spot-store"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-dashboard/venv/bin/frc-dashboard"
+dst  = "/usr/local/bin/frc-dashboard"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-spot-store/systemd/frc-spot-store@.service"
+dst  = "/etc/systemd/system/frc-spot-store@.service"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-spot-store/systemd/frc-spot-store.service"
+dst  = "/etc/systemd/system/frc-spot-store.service"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-dashboard/systemd/frc-dashboard@.service"
+dst  = "/etc/systemd/system/frc-dashboard@.service"
+
+[[install.steps]]
+kind = "link"
+src  = "sigmond/frc-dashboard/systemd/frc-dashboard.service"
+dst  = "/etc/systemd/system/frc-dashboard.service"
+
+[[install.steps]]
+kind      = "render"
+src       = "sigmond/frc-spot-store/config/frc-spot-store-config.toml.template"
+dst       = "/etc/frc-spot-store/frc-spot-store-config.toml"
+mode      = "0644"
+owner     = "root:frc"
+if_absent = true
+
+[[install.steps]]
+kind      = "render"
+src       = "sigmond/frc-dashboard/config/frc-dashboard-config.toml.template"
+dst       = "/etc/frc-dashboard/frc-dashboard-config.toml"
+mode      = "0644"
+owner     = "root:frc"
+if_absent = true
+
+# Writer first.  Both services run one instance, `default`; sigmond looks for
+# instances in /etc/<component>/env, which this component does not have, so
+# env_dir names where frc-dashboard's installer writes default.env.
+[systemd]
+units           = ["frc-spot-store.service", "frc-dashboard.service"]
+templated_units = ["frc-spot-store@.service", "frc-dashboard@.service"]
+env_dir         = "/etc/frc-dashboard/env"
+
+[[deps.git]]
+name       = "ka9q-python"
+url        = "https://github.com/HamSCI/ka9q-python"
+install_to = "/opt/git/sigmond/ka9q-python"
+why        = "Waterfall tab: radiod spectrum channels (SpectrumStream)"

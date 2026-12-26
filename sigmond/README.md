@@ -27,8 +27,7 @@ Both clients follow sigmond CLIENT-CONTRACT v0.8:
 `version|inventory|validate --json`, `config show|init|edit|apply`, `daemon`,
 a templated `@.service` plus a single-instance alias, `deploy.toml`, and a §13
 control socket (`curl --unix-socket /run/frc-spot-store/control.sock http://./status`).
-`smd admin diag drop-in frc-spot-store` and `smd admin diag drop-in frc-dashboard`
-both pass.
+To sigmond they are one component, `frc-contesting` (root `deploy.toml`).
 
 ### Spot storage (SQLite)
 
@@ -70,28 +69,36 @@ called `spots`. Earlier versions kept them in a MongoDB collection,
 * Debian bookworm or trixie, with internet access during the first install
   (pip fills the venvs). After that the station runs offline.
 
-These modules are on the `dashboard-integration` branch until it is merged to
-`main`.
+**With a sigmond that knows `frc-contesting`** nothing is needed: it is standard on
+every station that runs station-web and psk-recorder, and `smd align --apply` installs it. To add or
+drop it by hand:
 
 ```bash
-# 1. Put this repo where sigmond discovers clients, and link the two clients
+sudo smd install frc-contesting     # both services, and /frc/ on station-web's port 8000
+sudo smd start frc-contesting
+sudo smd remove frc-contesting      # stops both, gives port 8000 back to station-web
+```
+
+sigmond treats this repository as one component with two services: the root
+`deploy.toml` and `scripts/install.sh` cover both, and `frc-contesting
+version|inventory|validate|status --json` joins their answers.
+
+**With an older sigmond**, or none (this work sits on the `dashboard-integration`
+branch until it is merged to `main`):
+
+```bash
 sudo -u sigmond git clone -b dashboard-integration https://github.com/HamSCI/frc_contesting.git \
   /opt/git/sigmond/frc-contesting
-sudo ln -sfn /opt/git/sigmond/frc-contesting/sigmond/frc-spot-store /opt/git/sigmond/frc-spot-store
-sudo ln -sfn /opt/git/sigmond/frc-contesting/sigmond/frc-dashboard  /opt/git/sigmond/frc-dashboard
 
-# 2. Install (creates the `frc` user and /var/lib/frc, builds venvs,
-#    links units/binaries, renders configs, pins CPUs off radiod)
-sudo /opt/git/sigmond/frc-spot-store/scripts/install.sh --enable
-sudo /opt/git/sigmond/frc-dashboard/scripts/install.sh --enable
+# Creates the `frc` user and /var/lib/frc, builds both venvs, links units and
+# binaries, renders configs, pins CPUs off radiod, starts both services
+sudo /opt/git/sigmond/frc-contesting/scripts/install.sh --enable
 
-# 3. Optional: add both to /etc/sigmond/topology.toml so `smd status` lists them
-sudo smd component enable frc-spot-store frc-dashboard
-
-# 4. Check
-frc-spot-store validate --json && frc-spot-store status --json
-frc-dashboard  validate --json && frc-dashboard  status --json
+# Check
+frc-contesting validate --json && frc-contesting status --json
 ```
+
+There you add the nginx line yourself; the installer prints it.
 
 Then open `http://<station>/frc/`. Spots show up on the Map and Table tabs
 within one decode cycle.
@@ -106,10 +113,12 @@ Click-to-listen also needs radiod's `usb`, `lsb`, `cwu` and `am` presets.
 
 ### Updating
 
+`smd align --apply` moves the checkout to the release's commit and restarts both
+services. By hand, with an older sigmond:
+
 ```bash
 cd /opt/git/sigmond/frc-contesting && sudo -u sigmond git pull
-sudo /opt/git/sigmond/frc-spot-store/scripts/install.sh --enable
-sudo /opt/git/sigmond/frc-dashboard/scripts/install.sh --enable
+sudo scripts/install.sh --enable
 ```
 
 The installers never overwrite existing configs in `/etc/frc-*/`. A section added in a newer release, such
@@ -182,8 +191,9 @@ and duplicate decodes (the strongest SNR is kept).
   the growth.
   **Drift** is not reported for FT8/FT4 by either decoder.
 * **Resources:** both services are pinned to sigmond's "other" CPU set
-  (copied from its own `smd-cpu-affinity.conf` drop-ins), so they stay off
-  radiod's cores. Re-run the installers after `smd admin diag cpu-affinity --apply`.
+  (`smd-cpu-affinity.conf` drop-ins), so they stay off radiod's cores. With a
+  sigmond that does not list them, the installers copy another unit's drop-in:
+  re-run them after `smd admin diag cpu-affinity --apply`.
 
 ## Waterfall tab
 
@@ -293,10 +303,10 @@ Clicking a waterfall plays that frequency in the browser.
   seconds off; any remaining audio delay is measured from the decodes and
   removed.
 
-To turn it off: `[listen] enabled = false`, then `smd restart frc-dashboard`.
+To turn it off: `[listen] enabled = false`, then `smd restart frc-contesting`.
 
 To turn the tab off: `[waterfall] enabled = false` in
-`/etc/frc-dashboard/frc-dashboard-config.toml`, then `smd restart frc-dashboard`.
+`/etc/frc-dashboard/frc-dashboard-config.toml`, then `smd restart frc-contesting`.
 
 ## Full HF tab (0–30 MHz)
 
@@ -340,12 +350,16 @@ WWV carriers at 10, 15 and 20 MHz stand 6–23 dB above the nearby noise in
 their exact bins. Not yet checked: whether the RX-888's anti-alias filter
 leaves the top few MHz usable.
 
-To turn the tab off: `[fullspan] enabled = false`, then `smd restart frc-dashboard`.
+To turn the tab off: `[fullspan] enabled = false`, then `smd restart frc-contesting`.
 
 ## Files
 
 ```
+deploy.toml             the component sigmond installs (both services)
+scripts/install.sh      runs both installers
 sigmond/
+├── bin/frc-contesting  one contract command for both services
+├── tests/              tests of the three files above
 ├── scripts/            ensure-user.sh, cpu-affinity.sh (shared)
 ├── frc-spot-store/     deploy.toml, pyproject.toml, src/frc_spot_store/, systemd/, config/, tests/
 └── frc-dashboard/      deploy.toml, pyproject.toml, src/frc_dashboard/ (incl. waterfall.py), systemd/, config/, tests/

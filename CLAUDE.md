@@ -993,6 +993,18 @@ ARDC is listed as a funder on the dashboard and in the docs too, at the develope
 | 2.9 | November 18, 2026 | Added Session 22: #77 logos, credits and funding | Claude Opus 5.5 (claude-opus-5-5) |
 | 3.0 | December 8, 2026 | Added Session 23: Full HF (0–30 MHz) tab | Claude Opus 5.5 (claude-opus-5-5) |
 | 3.1 | December 26, 2026 | Added Session 24: lean version for PSWS stations | Claude Opus 5.6 (claude-opus-5-6) |
+| 3.2 | December 26, 2026 | Added Session 25: one sigmond component | Claude Opus 5.6 (claude-opus-5-6) |
+
+### Session 25: One sigmond Component (branch `sigmond-component`)
+**Date**: December 26, 2026
+**Model**: Claude Opus 5.6 (claude-opus-5-6)
+**Contributor**: Michael Hauan (AC0G)
+**Scope**: Lets sigmond install, pin and update this repository as one component.
+
+**Activities**:
+- Root `deploy.toml` and `scripts/install.sh` cover both services; `frc-contesting` joins their contract answers.
+- The installer removes the old hand-made links into `/opt/git/sigmond/`; `cpu-affinity.sh` leaves a drop-in sigmond wrote alone.
+- Tests in `sigmond/tests/`; install steps in `sigmond/README.md` rewritten.
 
 ---
 

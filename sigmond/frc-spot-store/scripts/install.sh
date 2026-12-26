@@ -4,6 +4,7 @@
 #   sudo scripts/install.sh               build venv, link binaries/units, render config
 #   sudo scripts/install.sh --build-only  just (re)build the venv (sigmond [build] step)
 #   sudo scripts/install.sh --enable      ...and enable + start frc-spot-store@default
+#   --yes                                 accepted and ignored (sigmond passes it)
 set -euo pipefail
 
 CLIENT=frc-spot-store
@@ -15,6 +16,7 @@ for a in "$@"; do
   case "$a" in
     --build-only) BUILD_ONLY=1 ;;
     --enable)     ENABLE=1 ;;
+    --yes)        ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
