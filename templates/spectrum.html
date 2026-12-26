@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Full HF Spectrum</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
 <body class="waterfall-page spectrum-page">
@@ -109,13 +109,13 @@
     </div>
   </section>
 
-  <script src="js/config.js"></script>
-  <script src="js/viewstate.js"></script>
-  <script src="js/spectrum.js"></script>
-  <script src="js/decoders.js"></script>
-  <script src="js/ft8.js"></script>
-  <script src="js/decode_ui.js"></script>
-  <script src="js/listen.js"></script>
+  <script src="{{ url_for('static', filename='js/config.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/viewstate.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spectrum.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/decoders.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ft8.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/decode_ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/listen.js') }}"></script>
 
 </body>
 </html>

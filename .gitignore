@@ -161,3 +161,6 @@ dmypy.json
 
 # Downloaded boundary sources for tools/build_arrl_sections.py
 tools/.cache/
+
+# Built by sigmond/frc-dashboard/scripts/build-static-gz.sh
+static/**/*.gz

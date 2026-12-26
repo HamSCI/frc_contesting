@@ -115,7 +115,7 @@ const DecodeUI = (() => {
       let best = null;
       for (let i = 0; i < 5; i++) {
         const a = Date.now();
-        const j = await (await fetch("/api/time", { cache: "no-store" })).json();
+        const j = await (await fetch("api/time", { cache: "no-store" })).json();
         const b = Date.now();
         if (typeof j.t_ms === "number" && (!best || b - a < best.rtt)) best = { rtt: b - a, off: j.t_ms - (a + b) / 2 };
       }

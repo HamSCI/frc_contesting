@@ -3,7 +3,7 @@ CLIENT-CONTRACT §13 control surface: HTTP/JSON over a unix socket.
 
     curl --unix-socket /run/frc-dashboard/control.sock http://./status
 
-Handlers only read a snapshot callable; they never touch MongoDB or the sink.
+Handlers only read a snapshot callable; they never touch the spots database or the sink.
 Client-specific extras live under /x/frc-dashboard/... (contract §13.3) and
 are passed in as ``extra = {path: handler(query_dict) -> (code, obj)}``; a
 generator ``obj`` is streamed as raw bytes (listen audio).

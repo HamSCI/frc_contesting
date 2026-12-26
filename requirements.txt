@@ -4,8 +4,7 @@
 # Web Framework
 flask>=2.0.0
 
-# Database
-pymongo>=4.0.0
+# Database: SQLite, from the Python standard library (no package needed)
 
 # Amateur Radio
 maidenhead>=1.1.0

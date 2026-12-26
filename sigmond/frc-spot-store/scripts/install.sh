@@ -28,7 +28,9 @@ echo "[$CLIENT] building venv in $REPO/venv"
 [ "$(id -u)" = 0 ] || { echo "install needs root (sudo)" >&2; exit 1; }
 
 "$SHARED/ensure-user.sh"
-[ -f /etc/frc-contesting/mongodb.env ] || "$SHARED/setup-mongodb.sh"
+# Spots database ([store] path): written by frc-spot-store, read by
+# frc-dashboard; both run as frc.
+install -d -m 0750 -o frc -g frc /var/lib/frc
 
 ln -sfn "$REPO/venv/bin/$CLIENT"              "/usr/local/bin/$CLIENT"
 ln -sfn "$REPO/systemd/$CLIENT@.service"     "/etc/systemd/system/$CLIENT@.service"

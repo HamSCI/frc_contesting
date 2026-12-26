@@ -6,6 +6,8 @@ for determining which CQ zone contains a given coordinate.
 """
 
 import json
+
+import maidenhead
 from shapely.geometry import shape, Point
 
 
@@ -61,3 +63,43 @@ def get_cq_zone(lat, lon, cq_zones):
             return zone_num
 
     return None  # Coordinate not inside any defined CQ zone
+
+
+# Grid → CQ zone, kept for the life of the process: a station hears a few
+# thousand distinct grids, and a point-in-polygon search costs far more than a
+# dict lookup.  Bounded, so a flood of odd grids cannot grow it without limit.
+_ZONE_MEMO_MAX = 100_000
+_zone_memo = {}
+_zone_memo_zones = None      # the cq_zones list the memo belongs to
+BAD_GRID = object()          # zone_lookup's answer for a malformed grid
+
+
+def zone_lookup(grid, cq_zones):
+    """
+    The CQ zone of a Maidenhead grid (None: no zone holds it), or BAD_GRID
+    when the grid is malformed.  Memoised per full grid string, since 4- and
+    6-character grids give different centres.
+    """
+    global _zone_memo_zones
+    if cq_zones is not _zone_memo_zones:        # another zone set: start over
+        _zone_memo.clear()
+        _zone_memo_zones = cq_zones
+    zone = _zone_memo.get(grid, BAD_GRID)
+    if zone is BAD_GRID:
+        try:
+            zone = get_cq_zone(*maidenhead.to_location(grid), cq_zones)
+        except Exception:
+            return BAD_GRID                      # not memoised: rare, and cheap to retry
+        if len(_zone_memo) >= _ZONE_MEMO_MAX:
+            _zone_memo.clear()
+        _zone_memo[grid] = zone
+    return zone
+
+
+def zone_for_grid(grid, cq_zones):
+    """
+    get_cq_zone(*maidenhead.to_location(grid), cq_zones), memoised; None for a
+    malformed grid as well as for a grid outside every zone.
+    """
+    zone = zone_lookup(grid, cq_zones)
+    return None if zone is BAD_GRID else zone

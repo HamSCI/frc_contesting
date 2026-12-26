@@ -204,3 +204,31 @@ def test_fullspan_disabled_reports_section():
     cfg = deep_merge(DEFAULTS, {'fullspan': {'enabled': False}})
     m = WaterfallManager(cfg, 'x', section='fullspan', edges=fullspan_edges(cfg))
     assert m.snapshot() == {'enabled': False, 'running': False, 'error': 'fullspan disabled in config'}
+
+
+def test_median_matches_upper_median_of_old_expression():
+    for n in (1, 2, 3, 4, 7, 8, 801, 800):
+        rng = np.random.default_rng(n)
+        db = rng.normal(-90, 10, n)
+        k = len(db) // 2
+        assert float(np.partition(db, k)[k]) == float(sorted(db)[len(db) // 2])
+    db = np.array([1.0, 2.0, 3.0, 4.0])
+    assert float(np.partition(db, 2)[2]) == 3.0          # upper median, not np.median's 2.5
+
+
+def test_stop_clears_row_history_and_restart_works(manager):
+    start(manager)
+    m = manager
+    cb = m._callback(m.bands['20m'])
+    cb(types.SimpleNamespace(spectrum=types.SimpleNamespace(bin_power_db=np.full(8, -100.0))))
+    assert len(m.bands['20m'].rows) == 1
+    with m.life:
+        m._stop()
+    assert all(len(b.rows) == 0 for b in m.bands.values())
+    seq = m.seq
+    start(m)                                   # restart after the stop
+    assert m.state == 'running' and m.seq == seq
+    m._callback(m.bands['20m'])(types.SimpleNamespace(
+        spectrum=types.SimpleNamespace(bin_power_db=np.full(8, -100.0))))
+    snap = m.snapshot(since=seq)
+    assert len(snap['bands']['20m']['rows']) == 1

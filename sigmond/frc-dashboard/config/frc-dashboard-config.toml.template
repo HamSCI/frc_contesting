@@ -1,12 +1,13 @@
 # frc-dashboard configuration — see config/help.toml for field docs.
-# Station identity defaults to /etc/sigmond/coordination.env (STATION_*);
-# MongoDB credentials come from /etc/frc-contesting/mongodb.env.
+# Station identity defaults to /etc/sigmond/coordination.env (STATION_*).
+# Spots are read from /var/lib/frc/spots.db (frc-spot-store); to move it, set
+# FRC_SPOTS_DB in /etc/frc-dashboard/env/default.env.
 
 [server]
-bind = "0.0.0.0"
-port = 5000
-workers = 2
-threads = 4
+# gunicorn listens here; the station's nginx serves it at /frc/.
+socket = "/run/frc-dashboard/gunicorn.sock"
+workers = 1
+threads = 8
 timeout_sec = 120
 
 [station]

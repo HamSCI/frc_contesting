@@ -4,7 +4,7 @@ Translate sigmond sink rows into the dashboard's ``wspr_db.spots`` schema.
 sigmond's decode clients (wspr-recorder, psk-recorder) write every decoded
 spot as a JSON payload into ``/var/lib/sigmond/sink.db`` (table
 ``pending_uploads``, keyed by ``target_db``/``target_table``).  The dashboard
-reads MongoDB documents in the WSPRDaemon-era schema documented in CLAUDE.md:
+reads spots in the WSPRDaemon-era schema documented in CLAUDE.md:
 
     callsign, rx_callsign, grid, frequency (MHz), band, mode,
     snr, drift (Hz/min), power, dt, sync, jobtype, date (YYMMDD), time (HHMM)

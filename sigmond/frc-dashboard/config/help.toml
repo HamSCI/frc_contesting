@@ -1,16 +1,11 @@
 # Wizard help for `smd tui` / `frc-dashboard config` (ADD-A-CLIENT §8).
 
-[server.bind]
-title          = "Listen address"
-help           = """0.0.0.0 serves the dashboard to the station LAN; 127.0.0.1
-restricts it to this host (reach it through an SSH tunnel)."""
-example        = "0.0.0.0"
-
-[server.port]
-title          = "HTTP port"
-help           = "Browse to http://<host>:<port>/ . 8000/8081/8082 are already used by sigmond services on W3USR-06."
-example        = "5000"
-validator_hint = "1-65535, unused"
+[server.socket]
+title  = "gunicorn socket"
+help   = """The dashboard listens on this unix socket, not on a TCP port.  The
+station's nginx serves it at /frc/ (see nginx/frc-location.conf)."""
+example = "/run/frc-dashboard/gunicorn.sock"
+hidden = true
 
 [server.workers]
 title  = "gunicorn worker processes"
@@ -131,7 +126,7 @@ when they stop or leave the page."""
 [listen.max_listeners]
 title          = "Simultaneous listeners"
 help           = """Each listener holds one radiod audio channel and one
-gunicorn thread (2 workers x 4 threads by default) for its audio stream."""
+gunicorn thread (1 worker x 8 threads by default) for its audio stream."""
 example        = "2"
 validator_hint = "1-4"
 

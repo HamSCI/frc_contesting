@@ -1,7 +1,7 @@
 # frc-spot-store deploy manifest — sigmond CLIENT-CONTRACT §5.
 #
 # Stores WSPR / FT8 / FT4 spots decoded from ka9q-radio (radiod) by
-# wspr-recorder and psk-recorder into MongoDB (wspr_db.spots) for the
+# wspr-recorder and psk-recorder into SQLite (/var/lib/frc/spots.db) for the
 # Frankford Radio Club contesting dashboard (frc-dashboard).  It is a
 # read-only consumer of sigmond's shared sink (/var/lib/sigmond/sink.db).
 
@@ -9,7 +9,7 @@
 name             = "frc-spot-store"
 version          = "0.1.0"
 contract_version = "0.8"
-description      = "Store ka9q WSPR/FT8/FT4 spots from the sigmond sink in MongoDB (FRC dashboard)"
+description      = "Store ka9q WSPR/FT8/FT4 spots from the sigmond sink in SQLite (FRC dashboard)"
 license          = "GPL-3.0-or-later"
 
 [contract.config]
@@ -54,13 +54,3 @@ if_absent = true
 [systemd]
 units           = ["frc-spot-store.service"]
 templated_units = ["frc-spot-store@.service"]
-
-[[deps.apt]]
-name = "mongodb-org-server"
-note = "MongoDB 8.0 from repo.mongodb.org; installed + secured by ../scripts/setup-mongodb.sh"
-
-[[deps.pypi]]
-name    = "pymongo"
-version = ">=4.0"
-venv    = "/opt/git/sigmond/frc-spot-store/venv"
-

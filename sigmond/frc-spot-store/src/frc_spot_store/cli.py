@@ -24,9 +24,8 @@ import tomllib
 from pathlib import Path
 
 from . import __version__
-from .config import (CLIENT, CONFIG_PATH, DEFAULTS, MONGODB_ENV_PATH, deep_merge,
-                     load_config, mongodb_settings, rx_callsign, station_env,
-                     to_toml)
+from .config import (CLIENT, CONFIG_PATH, DEFAULTS, deep_merge, load_config,
+                     rx_callsign, station_env, to_toml)
 
 CONTRACT_VERSION = '0.8'
 REPO_DIR = Path(__file__).resolve().parents[2]          # sigmond/frc-spot-store
@@ -72,7 +71,6 @@ def cmd_version(args) -> int:
 
 
 def _instance_entry(cfg: dict, live: dict | None) -> dict:
-    health = (live or {}).get('mongodb', {}).get('health', 'unknown')
     return {
         'instance': 'default',
         'radiod_id': station_env('SIGMOND_RADIOD_STATUS'),
@@ -96,12 +94,11 @@ def _instance_entry(cfg: dict, live: dict | None) -> dict:
             },
         },
         'data_sinks': [{
-            'kind': 'service',
-            'target': f"{mongodb_settings()['database']}.{cfg['mongodb']['collection']}",
+            'kind': 'file',
+            'target': cfg['store']['path'],
             'schema_ref': 'wspr_db:1',
-            'retention_days': cfg['mongodb']['retention_days'],
+            'retention_days': cfg['store']['retention_days'],
             'mb_per_day': 150,
-            'health': health,
         }],
         'control_socket': CONTROL_SOCKET,
         'deploy_toml_path': str(REPO_DIR / 'deploy.toml'),
@@ -124,7 +121,7 @@ def _inventory(args) -> int:
         'config_path': str(CONFIG_PATH),
         'git': _git_info(),
         'instances': [_instance_entry(cfg, live)],
-        'deps': {'git': [], 'pypi': [{'name': 'pymongo'}]},
+        'deps': {'git': [], 'pypi': []},
         'issues': issues,
     })
     return 0
@@ -181,17 +178,29 @@ def cmd_validate(args) -> int:
         except Exception as e:
             issue('fail', f'sink query failed: {e}')
 
-    s = mongodb_settings()
-    if not s.get('password'):
-        issue('fail', f'MongoDB credentials not found (env MONGODB_* or {MONGODB_ENV_PATH})')
+    # Check without creating anything: the daemon creates the file on start.
+    db = Path(cfg['store']['path'])
+    if not isinstance(cfg['store']['retention_days'], int) or cfg['store']['retention_days'] < 0:
+        issue('fail', 'store.retention_days must be an integer >= 0')
+    if db.exists():
+        if not os.access(db, os.R_OK | os.W_OK):
+            issue('fail', f'spots database {db} not writable by uid {os.getuid()}')
+        else:
+            try:
+                import sqlite3
+                con = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=2)
+                con.execute('SELECT count(*) FROM spots LIMIT 1').fetchone()
+                con.close()
+            except Exception as e:
+                issue('fail', f'spots database query failed: {e}')
+    elif not db.parent.is_dir():
+        # The unit's StateDirectory creates /var/lib/frc; any other place is ours to make.
+        issue('warn' if str(db.parent) == '/var/lib/frc' else 'fail',
+              f'{db.parent} missing (scripts/install.sh creates /var/lib/frc)')
+    elif not os.access(db.parent, os.W_OK):
+        issue('fail', f'{db.parent} not writable by uid {os.getuid()}')
     else:
-        try:
-            from .store import SpotStore
-            st = SpotStore(s, cfg['mongodb']['collection'], cfg['mongodb']['retention_days'])
-            st.ping()
-            st.close()
-        except Exception as e:
-            issue('fail', f'MongoDB ping failed: {e}')
+        issue('warn', f'{db} not created yet (the daemon creates it on start)')
 
     if rx_callsign(cfg) == 'Unknown':
         issue('warn', 'receiver callsign unknown (set [station].rx_callsign or STATION_REPORTER_ID)')

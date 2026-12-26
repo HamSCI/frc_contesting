@@ -12,15 +12,15 @@ RX-888 → radiod (ka9q-radio) ─┬─ wspr-recorder (WSPR)  ─┐
                                        frc-spot-store ◀───────┘  read-only tail by row id
                                               │
                                               ▼
-                                   MongoDB wspr_db.spots   (127.0.0.1, auth on)
-                                              │
-                                       frc-dashboard  →  http://<station>:5000/
+                                   SQLite /var/lib/frc/spots.db   (frc-spot-store the only writer)
+                                              │  read-only
+                                       frc-dashboard  →  http://<station>/frc/
                                    (this repo's Flask app under gunicorn, unchanged)
 ```
 
 | Client | What it does | Unit | Config |
 |---|---|---|---|
-| `frc-spot-store` | Tails `sink.db` for `wspr.spots` and `psk.spots` rows, converts them to the dashboard's `wspr_db.spots` schema, and upserts them into MongoDB | `frc-spot-store@default` | `/etc/frc-spot-store/frc-spot-store-config.toml` |
+| `frc-spot-store` | Tails `sink.db` for `wspr.spots` and `psk.spots` rows, converts them to the dashboard's spots schema, and inserts them into `/var/lib/frc/spots.db` | `frc-spot-store@default` | `/etc/frc-spot-store/frc-spot-store-config.toml` |
 | `frc-dashboard` | Runs the existing Flask dashboard (`web-ft:app`) under gunicorn, with receiver call/grid taken from sigmond's station identity | `frc-dashboard@default` | `/etc/frc-dashboard/frc-dashboard-config.toml` |
 
 Both clients follow sigmond CLIENT-CONTRACT v0.8:
@@ -30,6 +30,35 @@ control socket (`curl --unix-socket /run/frc-spot-store/control.sock http://./st
 `smd admin diag drop-in frc-spot-store` and `smd admin diag drop-in frc-dashboard`
 both pass.
 
+### Spot storage (SQLite)
+
+The spots live in one SQLite file, `/var/lib/frc/spots.db`, in a table
+called `spots`. Earlier versions kept them in a MongoDB collection,
+`wspr_db.spots`. The station no longer needs MongoDB, its credentials, or
+`setup-mongodb.sh`.
+
+* **frc-spot-store** owns the file and writes alone, in WAL mode. Each row
+  holds only what the dashboard reads: `ts` (spot time, epoch seconds UTC),
+  `callsign`, `grid`, `frequency`, `band`, `mode`, `snr`, `drift` and `power`,
+  about 75 bytes per spot. The dashboard derives the `YYMMDD HHMM` times from
+  `ts`. A unique key on `(ts, callsign, mode, band)` turns a repeated spot into
+  a no-op, so the first stored copy wins; that key also serves the time windows.
+  Once an hour the service deletes spots older than `[store] retention_days`
+  (default 7; 0 keeps them all) and returns the freed space to the disk. The
+  WAL file shrinks back to 16 MB after each checkpoint.
+* **Old files.** When frc-spot-store finds a spots file from before this
+  schema, it renames it to `spots.db.v1-<YYYYMMDD>`, starts a new one, and
+  refills it from the oldest spot still in the sink. Delete the renamed file
+  once you no longer need it.
+* **frc-dashboard** opens the file read-only, one connection per query.
+  `FRC_SPOTS_DB` names the file (default `/var/lib/frc/spots.db`). Set it in
+  `/etc/frc-dashboard/env/default.env` if you move `[store] path`.
+* Both services run as `frc`. `/var/lib/frc` belongs to `frc`, mode 0750.
+  The dashboard needs write access to the directory too, for SQLite's
+  `-shm` file, so both units list it as a `StateDirectory`.
+* An old config's `[mongodb] retention_days` still counts when the config
+  sets no `[store] retention_days`. Spots stored in MongoDB do not move across.
+
 ## Install on a sigmond host
 
 **Before you start**, the station needs:
@@ -38,22 +67,21 @@ both pass.
   spots to `/var/lib/sigmond/sink.db`.
 * `STATION_REPORTER_ID` and `STATION_GRID` in `/etc/sigmond/coordination.env`.
   Both services take the receiver call and grid from there.
-* Debian bookworm or trixie, with internet access during the first install.
-  `setup-mongodb.sh` downloads MongoDB 8.0 from repo.mongodb.org. After that the
-  station runs offline.
+* Debian bookworm or trixie, with internet access during the first install
+  (pip fills the venvs). After that the station runs offline.
 
-The sigmond modules, the Waterfall tab and click-to-listen are on the
-`waterfall-displays` branch. They are not merged to `main` yet.
+These modules are on the `dashboard-integration` branch until it is merged to
+`main`.
 
 ```bash
 # 1. Put this repo where sigmond discovers clients, and link the two clients
-sudo -u sigmond git clone -b waterfall-displays https://github.com/HamSCI/frc_contesting.git \
+sudo -u sigmond git clone -b dashboard-integration https://github.com/HamSCI/frc_contesting.git \
   /opt/git/sigmond/frc-contesting
 sudo ln -sfn /opt/git/sigmond/frc-contesting/sigmond/frc-spot-store /opt/git/sigmond/frc-spot-store
 sudo ln -sfn /opt/git/sigmond/frc-contesting/sigmond/frc-dashboard  /opt/git/sigmond/frc-dashboard
 
-# 2. Install (creates the `frc` user, installs + secures MongoDB on first run,
-#    builds venvs, links units/binaries, renders configs, pins CPUs off radiod)
+# 2. Install (creates the `frc` user and /var/lib/frc, builds venvs,
+#    links units/binaries, renders configs, pins CPUs off radiod)
 sudo /opt/git/sigmond/frc-spot-store/scripts/install.sh --enable
 sudo /opt/git/sigmond/frc-dashboard/scripts/install.sh --enable
 
@@ -65,7 +93,7 @@ frc-spot-store validate --json && frc-spot-store status --json
 frc-dashboard  validate --json && frc-dashboard  status --json
 ```
 
-Then open `http://<station>:5000/`. Spots show up on the Map and Table tabs
+Then open `http://<station>/frc/`. Spots show up on the Map and Table tabs
 within one decode cycle.
 
 The dashboard venv installs ka9q-python from `/opt/git/sigmond/ka9q-python`
@@ -84,12 +112,11 @@ sudo /opt/git/sigmond/frc-spot-store/scripts/install.sh --enable
 sudo /opt/git/sigmond/frc-dashboard/scripts/install.sh --enable
 ```
 
-The installers never overwrite existing configs in `/etc/frc-*/` or the
-credentials in `/etc/frc-contesting/`. A section added in a newer release, such
+The installers never overwrite existing configs in `/etc/frc-*/`. A section added in a newer release, such
 as `[listen]`, won't appear in an old config file. The code uses that section's
 defaults until you add it from `config/frc-dashboard-config.toml.template`.
 
-## Data mapping (sink → `wspr_db.spots`)
+## Data mapping (sink → `spots`)
 
 | Dashboard field | WSPR (`wspr.spots`) | FT8/FT4 (`psk.spots`) |
 |---|---|---|
@@ -103,9 +130,11 @@ defaults until you add it from `config/frc-dashboard-config.toml.template`.
 | `drift` (Hz/min) | `drift_hz_per_s × 60` | null |
 | `power`, `dt`, `sync` | `pwr_dbm`, `dt`, `sync_quality` | null, `dt`, null |
 
-Extra fields that the dashboard ignores: `ts` (BSON UTC datetime, used by the
-TTL index), `spot_key` (unique key `mode|slot|call|band`), `reporter_id`,
-`radiod_id`, `decoder`, `source`, plus `score`/`message` for FT8/FT4.
+The translation produces more fields than the table keeps. The table stores
+`ts` (epoch seconds, UTC) in place of `date`/`time`, and drops `rx_callsign`
+(the dashboard shows its configured callsign), `dt`, `sync`, `jobtype`,
+`reporter_id`, `radiod_id`, `decoder`, `source`, `score` and `message`, which
+no page reads.
 
 Skipped rows, which `frc-spot-store status --json` counts by reason:
 no usable grid (blank, or `RR73` sign-offs), unresolved callsign hash,
@@ -119,18 +148,20 @@ and duplicate decodes (the strongest SNR is kept).
   the two never interfere. `smd admin storage trim` ages rows out (about 1 h for psk
   and 24 h for wspr on W3USR-06). If frc-spot-store is down longer than that, the
   rows it missed are gone, and it logs the gap.
-* **No loss when MongoDB is down.** The cursor only advances after MongoDB
-  acknowledges a batch. The service reports `degraded` and retries with backoff.
+* **No loss when the spots database cannot take a write.** The cursor only
+  advances after SQLite commits a batch. The service reports `degraded` and retries with backoff.
 * **Robust to bad input.** A malformed sink row is counted as `translate_error`
   and skipped, so it can't stall the cursor. If `sink.db` is rebuilt
   (the ids restart), the cursor resets and re-reads it; upserts are idempotent.
 * **Duplicates:** within a batch the strongest-SNR decode wins. Across batches
-  the first stored copy wins (`$setOnInsert`).
+  the first stored copy wins (`INSERT OR IGNORE` on `(ts, callsign, mode, band)`).
 * **Gap warnings** (`gap_psk` / `gap_wspr` counters) assume the producer was
   writing continuously. If psk-recorder itself was stopped, the warning can be
   a false positive.
 * **First start** backfills everything still in the sink (`start_at = "oldest"`).
-* **Retention:** 30-day TTL on `ts` (`[mongodb] retention_days`).
+* **Retention:** spots older than 7 days go, checked hourly (`[store] retention_days`).
+* **Sink reads:** one indexed range read per target (`wspr`, `psk`) every 15 s
+  (`[sink] poll_interval_sec`).
 * **FT8/FT4 SNR:** psk-recorder's default `decode_ft8` decoder (ft8_lib) emits
   an uncalibrated score, not dB, so `snr` is null. The map popup then leaves out
   the SNR line (and the Drift line, for the same reason). Switching psk-recorder to `decoder_kind = "jt9"` gives calibrated
@@ -150,8 +181,7 @@ and duplicate decodes (the strongest SNR is kept).
   Don't retry it without more RAM, fewer jt9 channels, and an upstream fix for
   the growth.
   **Drift** is not reported for FT8/FT4 by either decoder.
-* **Resources:** mongod is capped at a 0.5 GB WiredTiger cache and
-  `MemoryMax=1500M`. All three services are pinned to sigmond's "other" CPU set
+* **Resources:** both services are pinned to sigmond's "other" CPU set
   (copied from its own `smd-cpu-affinity.conf` drop-ins), so they stay off
   radiod's cores. Re-run the installers after `smd admin diag cpu-affinity --apply`.
 
@@ -316,7 +346,7 @@ To turn the tab off: `[fullspan] enabled = false`, then `smd restart frc-dashboa
 
 ```
 sigmond/
-├── scripts/            setup-mongodb.sh, ensure-user.sh, cpu-affinity.sh (shared)
+├── scripts/            ensure-user.sh, cpu-affinity.sh (shared)
 ├── frc-spot-store/     deploy.toml, pyproject.toml, src/frc_spot_store/, systemd/, config/, tests/
 └── frc-dashboard/      deploy.toml, pyproject.toml, src/frc_dashboard/ (incl. waterfall.py), systemd/, config/, tests/
 ```
@@ -325,7 +355,5 @@ Waterfall front end (repo root): `routes/waterfall.py`, `templates/waterfall.htm
 `static/js/waterfall.js`, the `.wf-*` styles in `static/css/style.css`, and the
 tab in `templates/both.html` + `static/js/dashboard.js`.
 
-Credentials: `/etc/frc-contesting/mongodb.env` (`frc` user, readWrite on
-`wspr_db`, mode 0640 root:frc) and `/etc/frc-contesting/mongodb-admin.env`
-(`mongoadmin` root account, mode 0600). Both are generated on the host and are
-never committed.
+Spots database: `/var/lib/frc/spots.db` (with its `-wal` and `-shm` files),
+owned by `frc`. No credentials: only `frc` and members of the `frc` group (such as `sigmond`) can read it.

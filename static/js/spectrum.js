@@ -675,7 +675,7 @@ async function poll() {
     return;
   }
   try {
-    const res = await fetch(`/api/spectrum?since=${state.seq}&span=${state.prefs.span}`, { cache: "no-store" });
+    const res = await fetch(`api/spectrum?since=${state.seq}&span=${state.prefs.span}`, { cache: "no-store" });
     const payload = await res.json();
     if (payload.poll_sec) {
       state.pollSec = payload.poll_sec;
@@ -786,7 +786,7 @@ function initControls() {
   $("sp-zoom-full").addEventListener("click", () => { if (state.band) setView(...fullRange(state.band)); });
   $("sp-open-wf").addEventListener("click", () => {
     if (window.parent !== window) window.parent.postMessage({ type: "frc-open", view: "waterfall" }, window.location.origin);
-    else window.location.href = "/waterfall";
+    else window.location.href = "waterfall";
   });
   // Strip: click a band to zoom to it.
   $("sp-strip").addEventListener("click", ev => {

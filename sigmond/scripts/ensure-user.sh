@@ -9,6 +9,6 @@ if ! id frc >/dev/null 2>&1; then
           --shell /usr/sbin/nologin frc
 fi
 getent group sigmond >/dev/null && usermod -aG sigmond frc
-# Let the operator account read the shared MongoDB credentials.
+# Let the operator account read /var/lib/frc (spots.db, mode 0750 frc:frc).
 if id sigmond >/dev/null 2>&1; then usermod -aG frc sigmond; fi
 exit 0

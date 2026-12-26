@@ -23,7 +23,7 @@
 
   async function loadCqZones() {
     try {
-      const res = await fetch("js/cqzones.geojson");
+      const res = await fetch("static/js/cqzones.geojson");
       const data = await res.json();
       cqZoneFeat = withBBoxes(data.features);
       console.log("Loaded", cqZoneFeat.length, "CQ zones");
@@ -266,9 +266,9 @@ spotCountControl.addTo(map);
 async function loadBasemap() {
   try {
     const [landRes, countriesRes, statesRes] = await Promise.all([
-      fetch("vendor/basemap/ne_50m_land.json"),
-      fetch("vendor/basemap/ne_50m_admin_0_countries.json"),
-      fetch("vendor/basemap/states-50m.json"),
+      fetch("static/vendor/basemap/ne_50m_land.json"),
+      fetch("static/vendor/basemap/ne_50m_admin_0_countries.json"),
+      fetch("static/vendor/basemap/states-50m.json"),
     ]);
     let [land, countries, states] = await Promise.all([
       landRes.json(), countriesRes.json(), statesRes.json()
@@ -362,7 +362,7 @@ async function drawAurora() {
     return;
   }
   try {
-    const a = await (await fetch('/api/aurora')).json();
+    const a = await (await fetch('api/aurora')).json();
     const g = L.layerGroup();
     for (const [lon0, lat, pct] of a.cells || []) {
       if (pct < 10) continue;
@@ -451,6 +451,8 @@ let bandCountsOut = {};
 let spotRecords = [];
 let spotLayer = null;       // L.featureGroup of the visible symbols
 let rxMarker = null;        // one receiver marker, not one per spot (#68)
+// The window's spots, kept current with incremental fetches (spotfeed.js).
+const spotFeed = new SpotFeed("spots", CONFIG.defaults.lastInterval);
 
 const SPOT_STYLE = { radius: 5, weight: 1, color: '#1b1b1b', opacity: 0.9, fillOpacity: 0.85 };
 
@@ -481,12 +483,12 @@ function pathHtml(rec) {
 async function fetchSpots() {
   setStatus('checking', 'Checking…');
 
-  const lastInterval = document.getElementById("lastInterval").value || CONFIG.defaults.lastInterval;
+  const lastInterval = readWindow(document.getElementById("lastInterval"), CONFIG.defaults.lastInterval);
 
   try {
-    const res = await fetch(`/spots?lastInterval=${lastInterval}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const spots = await res.json();
+    spotFeed.setMinutes(lastInterval);
+    await spotFeed.refresh();
+    const spots = spotFeed.spots;
 
     // Build the complete new record set first; the old symbols stay on the
     // map until the new layer is ready, so a refresh never blanks it (#68).
@@ -611,7 +613,7 @@ function renderMapFilters() {
   const spotInfo = document.getElementById("spot-info");
   if (spotInfo) {
     const countryName = selectedCountry || "all countries";
-    const readableDate = `${document.getElementById("lastInterval").value || CONFIG.defaults.lastInterval} minutes`;
+    const readableDate = `${windowMinutes(document.getElementById("lastInterval").value, CONFIG.defaults.lastInterval)} minutes`;
     spotInfo.textContent = `Found ${mapped} spot${mapped !== 1 ? "s" : ""} from ${countryName} for last ${readableDate} on ${describeBandSel(bandSel)}`;
   }
 }
@@ -674,16 +676,13 @@ function onMapFilterChange() {
 
 // Auto reload (#61): refetch the spots, not the page, so every filter, the
 // zoom/pan and the loaded overlays survive, and the GeoJSON isn't reloaded.
-let reloadTimer = null;
+// It runs only while the page is visible and its tab active (pollWhileVisible).
+let reloadPoller = null;
+const staleRefetch = refetchWhenLive(() => fetchSpots());
 
 function setReloadInterval(seconds) {
-  if (reloadTimer) {
-    clearInterval(reloadTimer);
-    reloadTimer = null;
-  }
-  if (seconds > 0) {
-    reloadTimer = setInterval(fetchSpots, seconds * 1000);
-  }
+  if (reloadPoller) reloadPoller.stop();
+  reloadPoller = pollWhileVisible(fetchSpots, seconds * 1000);
 }
 
 // Set a <select>'s value only if it has that option.
@@ -749,6 +748,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   // refetch (Update forces the same full refresh). Every other filter is a
   // pure client-side re-render of the cached spots — see renderMapFilters().
   function onIntervalChange() {
+    readWindow(intervalInput, CONFIG.defaults.lastInterval);   // clamp before saving
     persistFilterState();
     fetchSpots();
   }
@@ -789,7 +789,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (e.key === "lastInterval" && e.newValue && e.newValue !== intervalInput.value) {
       intervalInput.value = e.newValue;
       persistFilterState();
-      fetchSpots();
+      staleRefetch.request();
     } else if (e.key === "reload" && e.newValue !== null && e.newValue !== select.value) {
       setSelect(select, e.newValue);          // one Auto Reload setting for Map and Table
       setReloadInterval(parseInt(select.value, 10));

@@ -3,7 +3,7 @@ CLIENT-CONTRACT §13 control surface: HTTP/JSON over a unix socket.
 
     curl --unix-socket /run/frc-spot-store/control.sock http://./status
 
-Handlers only read a snapshot callable; they never touch MongoDB or the sink.
+Handlers only read a snapshot callable; they never touch the spots database or the sink.
 """
 
 from __future__ import annotations

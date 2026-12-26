@@ -39,7 +39,7 @@ function inBBox(lon, lat, b) {
  */
 async function loadCountryPolygons() {
   try {
-    const res = await fetch("js/countries.geojson");
+    const res = await fetch("static/js/countries.geojson");
     const data = await res.json();
     countryFeat = withBBoxes(data.features);
     console.log("Loaded", countryFeat.length, "country polygons");
@@ -59,7 +59,7 @@ async function loadCountryPolygons() {
  */
 async function loadContinentPolygons() {
   try {
-    const res = await fetch("js/continents.geojson");
+    const res = await fetch("static/js/continents.geojson");
     const data = await res.json();
     continentFeat = withBBoxes(data.features);
     console.log("Loaded", continentFeat.length, "continent polygons");
@@ -79,7 +79,7 @@ async function loadContinentPolygons() {
  */
 async function loadITUZones() {
   try {
-    const res = await fetch("js/ituzones.geojson");
+    const res = await fetch("static/js/ituzones.geojson");
     const data = await res.json();
     ITUZoneFeat = withBBoxes(data.features);
     console.log("Loaded", ITUZoneFeat.length, "ITU Zones");

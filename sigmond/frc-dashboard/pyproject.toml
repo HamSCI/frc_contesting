@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "frc-dashboard"
 version = "0.1.0"
-description = "sigmond client: serve the FRC contesting/DXing dashboard (Flask app at the frc_contesting repo root) from ka9q spots in MongoDB"
+description = "sigmond client: serve the FRC contesting/DXing dashboard (Flask app at the frc_contesting repo root) from ka9q spots in SQLite"
 requires-python = ">=3.11"
 license = { text = "GPL-3.0-or-later" }
 # Runtime deps of the Flask app itself (see ../../requirements.txt; geopandas
@@ -13,7 +13,6 @@ license = { text = "GPL-3.0-or-later" }
 dependencies = [
     "flask>=2.0",
     "gunicorn>=21.0",
-    "pymongo>=4.0",
     "maidenhead>=1.1",
     "shapely>=1.8",
     "python-dotenv>=0.19",

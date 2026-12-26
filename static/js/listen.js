@@ -40,7 +40,7 @@ const Listen = (() => {
   // ── helpers ──────────────────────────────────────────────────────────────
 
   async function post(action, body) {
-    const res = await fetch(`/api/listen/${action}`, {
+    const res = await fetch(`api/listen/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store",
     });
@@ -152,7 +152,7 @@ const Listen = (() => {
     const ctrl = new AbortController();
     L.abort = ctrl;
     try {
-      const res = await fetch(`/api/listen/audio?sid=${encodeURIComponent(sid)}`,
+      const res = await fetch(`api/listen/audio?sid=${encodeURIComponent(sid)}`,
                               { signal: ctrl.signal, cache: "no-store" });
       if (!res.ok || !res.body) {
         let msg = `HTTP ${res.status}`;
@@ -303,7 +303,7 @@ const Listen = (() => {
     });
     // Release the radiod channel when the page goes away.
     window.addEventListener("pagehide", () => {
-      if (L.sid) navigator.sendBeacon("/api/listen/close", JSON.stringify({ sid: L.sid }));
+      if (L.sid) navigator.sendBeacon("api/listen/close", JSON.stringify({ sid: L.sid }));
     });
   }
 

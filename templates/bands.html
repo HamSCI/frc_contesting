@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bands: Activity and Direction</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
 <body class="table-page bands-page">
@@ -20,7 +20,7 @@
   <div id="controls">
     <div class="field">
       <label for="lastInterval">Last Minutes</label>
-      <input id="lastInterval" type="number" value="15" min="1">
+      <input id="lastInterval" type="number" value="15" min="1" max="1440" step="1">
     </div>
 
     <div class="field" title="Compressed: distance from the centre grows like distance^0.55, so nearby (North American) spots aren't squashed into the middle. True: azimuthal equidistant.">
@@ -67,12 +67,13 @@
 
   <div id="bvGrid" class="bv-grid"></div>
 
-  <script src="js/config.js"></script>
-  <script src="js/utils.js"></script>
-  <script src="js/viewstate.js"></script>
-  <script src="js/spot_symbols.js"></script>
-  <script src="js/solar.js"></script>
-  <script src="js/aeqd.js"></script>
-  <script src="js/bands.js"></script>
+  <script src="{{ url_for('static', filename='js/config.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/viewstate.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spot_symbols.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/solar.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/aeqd.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spotfeed.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bands.js') }}"></script>
 </body>
 </html>

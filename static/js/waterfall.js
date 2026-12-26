@@ -515,7 +515,7 @@ async function poll() {
   }
   try {
     // span limits the first response to rows the chosen span can show.
-    const res = await fetch(`/api/waterfall?since=${state.seq}&span=${state.prefs.span}`, { cache: "no-store" });
+    const res = await fetch(`api/waterfall?since=${state.seq}&span=${state.prefs.span}`, { cache: "no-store" });
     const payload = await res.json();
     if (payload.poll_sec) {
       state.pollSec = payload.poll_sec;

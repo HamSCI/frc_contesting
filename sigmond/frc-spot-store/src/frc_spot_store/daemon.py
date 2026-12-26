@@ -1,10 +1,11 @@
 """
-frc-spot-store daemon: tail sigmond's sink and upsert spots into MongoDB.
+frc-spot-store daemon: tail sigmond's sink and insert spots into SQLite.
 
-Loop: read spot rows above our cursor → translate → bulk upsert → persist the
-cursor.  The cursor advances only after MongoDB acknowledged the batch, so a
-MongoDB outage pauses ingestion instead of losing rows (until sigmond's
-storage trim ages them out of the sink — logged as a gap when detected).
+Loop: read spot rows above our cursor → translate → insert-or-ignore → persist
+the cursor.  The cursor advances only after the spots database committed the
+batch, so a write failure (disk full, locked file) pauses ingestion instead of
+losing rows (until sigmond's storage trim ages them out of the sink — logged
+as a gap when detected).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import __version__
-from .config import enabled_modes, mongodb_settings, rx_callsign
+from .config import enabled_modes, rx_callsign
 from .control import start_control_server
 from .sink import SinkReader
 from .translate import translate
@@ -30,8 +31,7 @@ CONTROL_SOCKET = '/run/frc-spot-store/control.sock'
 
 
 def _short(e: Exception) -> str:
-    """pymongo errors append a long topology dump; keep the first clause."""
-    return str(e).split(', Timeout:')[0].split(' (configured timeouts')[0]
+    return str(e)
 
 
 class Cursor:
@@ -72,7 +72,7 @@ class Daemon:
         self.last_success: float | None = None
         self.last_row_time: float | None = None
         self.last_error: str | None = None
-        self.mongo_health = 'unknown'
+        self.store_health = 'unknown'
         self.lag_rows = 0
         self._gaps_reported: set[tuple[str, int]] = set()
 
@@ -83,7 +83,7 @@ class Daemon:
             inserted_15m = sum(n for t, n in self.recent if now - t <= 900)
             stale = (self.last_success is None
                      or now - self.last_success > 10 * float(self.cfg['sink']['poll_interval_sec']) + 60)
-            state = 'running' if self.mongo_health == 'ok' and not stale else 'degraded'
+            state = 'running' if self.store_health == 'ok' and not stale else 'degraded'
             return {
                 'service': 'frc-spot-store',
                 'instance': self.instance,
@@ -97,11 +97,10 @@ class Daemon:
                     'cursor_id': self.last_id,
                     'lag_rows': self.lag_rows,
                 },
-                'mongodb': {
-                    'database': mongodb_settings()['database'],
-                    'collection': self.cfg['mongodb']['collection'],
-                    'health': self.mongo_health,
-                    'retention_days': self.cfg['mongodb']['retention_days'],
+                'store': {
+                    'path': self.cfg['store']['path'],
+                    'health': self.store_health,
+                    'retention_days': self.cfg['store']['retention_days'],
                 },
                 'pipeline': {
                     'lag_s': None if self.last_row_time is None else round(now - self.last_row_time, 1),
@@ -139,23 +138,46 @@ class Daemon:
 
     # ----------------------------------------------------------------- work
     def _connect_store(self) -> bool:
-        from .store import SpotStore   # pymongo import kept out of CLI fast paths
+        from .store import SpotStore
         try:
             if self.store is None:
-                self.store = SpotStore(mongodb_settings(),
-                                       self.cfg['mongodb']['collection'],
-                                       self.cfg['mongodb']['retention_days'])
+                self.store = SpotStore(self.cfg['store']['path'],
+                                       self.cfg['store']['retention_days'],
+                                       on_migrate=self._plan_refill)
+                if self.store.migrated_from:
+                    log.warning('old-schema spots database moved to %s; refilling %s from the sink.  '
+                                'Nothing reads the old file: once the dashboard looks right, '
+                                '%s (and any -wal / -shm beside it) can be deleted',
+                                self.store.migrated_from, self.cfg['store']['path'],
+                                self.store.migrated_from)
+                    with self.lock:
+                        self.last_id = 0
             self.store.ping()
             self.store.ensure_indexes()
-            self.mongo_health = 'ok'
+            self.store_health = 'ok'
             return True
-        except Exception as e:  # pymongo raises a wide family of errors
+        except Exception as e:  # sqlite3.Error, or OSError creating the directory
             msg = _short(e)
-            if self.mongo_health != 'unreachable' or self.last_error != f'mongodb: {msg}':
-                log.warning('MongoDB unavailable: %s', msg)
-            self.mongo_health = 'unreachable'
-            self.last_error = f'mongodb: {msg}'
+            if self.store_health != 'unreachable' or self.last_error != f'store: {msg}':
+                log.warning('spots database unavailable: %s', msg)
+            self.store_health = 'unreachable'
+            self.last_error = f'store: {msg}'
+            if self.store is not None:
+                self.store.close()
+                self.store = None
             return False
+
+    def _plan_refill(self) -> None:
+        """Before the store sets an old file aside: restart the cursor at 0.
+
+        Saved first, so a crash after the rename still refills on the next
+        start.  Cursor 0 re-reads everything still in the sink, and the gap
+        check skips it (psk's oldest row sits far above wspr's, which a cursor
+        at wspr's oldest row would report as a psk gap).  No sink access
+        here, so a sink failure never shows up as a store failure.
+        """
+        self.cursor.save(0)
+        log.info('cursor reset to 0 to refill the new spots database')
 
     def _init_cursor(self) -> None:
         saved = self.cursor.load()
@@ -193,7 +215,7 @@ class Daemon:
                 with self.lock:
                     self.counters[f'gap_{tdb}'] += 1
                 log.warning('%s.spots rows after id %d were trimmed from the sink before '
-                            'ingest (oldest now %d): spots missing from MongoDB', tdb, self.last_id, lo)
+                            'ingest (oldest now %d): spots missing from the spots database', tdb, self.last_id, lo)
 
     def _drain(self) -> None:
         batch_size = int(self.cfg['sink']['batch_size'])
@@ -272,7 +294,7 @@ class Daemon:
         backoff = poll
         while not self.stop.is_set():
             try:
-                if self.mongo_health != 'ok' and not self._connect_store():
+                if self.store_health != 'ok' and not self._connect_store():
                     # _connect_store already logged; cursor stays put.
                     backoff = min(backoff * 2, 120.0)
                     self.stop.wait(backoff)
@@ -282,11 +304,11 @@ class Daemon:
                 self._drain()
                 backoff = poll
             except Exception as e:
-                from pymongo.errors import PyMongoError
+                import sqlite3
                 with self.lock:
                     self.last_error = _short(e)
-                if isinstance(e, PyMongoError):
-                    self.mongo_health = 'unreachable'
+                if isinstance(e, sqlite3.Error):
+                    self.store_health = 'unreachable'
                 log.error('ingest cycle failed: %s', _short(e))
                 backoff = min(backoff * 2, 120.0)
             self.stop.wait(backoff)

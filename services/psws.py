@@ -9,7 +9,7 @@ the ionosphere, with no internet (the offline counterpart of spacewx.py).
   are short, indexed (channel, timestamp_utc) and cached, so they never hold
   a long transaction on hf-timestd's (very large) database.
 * Spot-derived indicators: per band, the spot count and the farthest
-  transmitter per 15 minutes, from the spots already in MongoDB.  A crude
+  transmitter per 15 minutes, from the spots already in the spots database.  A crude
   "highest open band" / skip-distance view.
 * Per-band noise floor: kept by the frc-dashboard supervisor while the
   waterfall channels run (see sigmond/frc-dashboard waterfall.py); relayed
@@ -139,12 +139,18 @@ def _distance_km(a, b) -> float:
     return 2 * 6371.0088 * math.asin(min(1.0, math.sqrt(h)))
 
 
-def spot_indicators(collection, rx_grid: str, to_location, band_of, time_query) -> dict:
-    """Per band and 15-min bin over the last SPOT_HOURS: spot count and farthest TX (km)."""
+def spot_indicators(fetch_bins, rx_grid: str, to_location, band_of) -> dict:
+    """Per band and 15-min bin over the last SPOT_HOURS: spot count and farthest TX (km).
+
+    fetch_bins(minutes) returns (frequency, grid, bin, count) rows, one per
+    distinct frequency, grid and bin (bin = epoch seconds // SPOT_BIN_SEC),
+    already counted by the database.  Distance and band are worked out once
+    per distinct grid and frequency, not once per spot.
+    """
     def run():
         try:
             return _spot_bins()
-        except Exception as e:                  # MongoDB down: hide only this part
+        except Exception as e:                  # spots database unreadable: hide only this part
             return {'available': False, 'reason': f'{type(e).__name__}'}
 
     def _spot_bins():
@@ -152,28 +158,25 @@ def spot_indicators(collection, rx_grid: str, to_location, band_of, time_query) 
             rx = to_location(rx_grid)
         except Exception:
             return {'available': False}
-        docs = collection.find(time_query(SPOT_HOURS * 60), {'grid': 1, 'frequency': 1, 'date': 1, 'time': 1, '_id': 0})
-        grid_cache: dict = {}
+        grid_km: dict = {}
+        bands: dict = {}
         out = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
-        for d in docs:
-            g = d.get('grid')
-            if g not in grid_cache:
+        for freq, g, k, n in fetch_bins(SPOT_HOURS * 60):
+            if g not in grid_km:
                 try:
-                    grid_cache[g] = _distance_km(rx, to_location(g))
+                    grid_km[g] = _distance_km(rx, to_location(g))
                 except Exception:
-                    grid_cache[g] = None
-            km = grid_cache[g]
-            band = band_of(d.get('frequency'))
-            try:
-                t = datetime.strptime(f"{d['date']}{d['time']}", '%y%m%d%H%M').replace(tzinfo=timezone.utc).timestamp()
-            except (KeyError, ValueError):
-                continue
+                    grid_km[g] = None
+            km = grid_km[g]
+            if freq not in bands:
+                bands[freq] = band_of(freq)
+            band = bands[freq]
             if km is None or band in (None, 'Unknown'):
                 continue
-            cell = out[band][int(t // SPOT_BIN_SEC)]
-            cell[0] += 1
+            cell = out[band][k]
+            cell[0] += n
             cell[1] = max(cell[1], km)
-        bands = {b: [[(k + 0.5) * SPOT_BIN_SEC, n, round(km)] for k, (n, km) in sorted(bins.items())]
-                 for b, bins in out.items()}
-        return {'available': bool(bands), 'bin_sec': SPOT_BIN_SEC, 'hours': SPOT_HOURS, 'bands': bands}
+        result = {b: [[(k + 0.5) * SPOT_BIN_SEC, n, round(km)] for k, (n, km) in sorted(bins.items())]
+                  for b, bins in out.items()}
+        return {'available': bool(result), 'bin_sec': SPOT_BIN_SEC, 'hours': SPOT_HOURS, 'bands': result}
     return _cached('spots', 300, run)

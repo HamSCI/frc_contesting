@@ -18,7 +18,8 @@
  */
 
 // Auto-reload timer reference
-let reloadTimer = null;
+let reloadPoller = null;
+const staleRefetch = refetchWhenLive(() => fetchSpots());
 
 /**
  * Configure automatic spot reloading interval.
@@ -26,13 +27,8 @@ let reloadTimer = null;
  * @param {number} seconds - Reload interval in seconds (0 to disable)
  */
 function setReloadInterval(seconds) {
-  if (reloadTimer) clearInterval(reloadTimer);
-
-  if (seconds > 0) {
-    reloadTimer = setInterval(() => {
-      fetchSpots();
-    }, seconds * 1000);
-  }
+  if (reloadPoller) reloadPoller.stop();
+  reloadPoller = pollWhileVisible(fetchSpots, seconds * 1000);
 }
 
 // Station callsign for display purposes — updated at startup by CONFIG.loadStation()
@@ -83,16 +79,18 @@ function setLastUpdated() {
   // are all client-side, so only lastInterval changes need a real refetch;
   // everything else just recomputes from this cache (see renderTable()).
   let cachedSpots = [];
+  // The window's spots, kept current with incremental fetches (spotfeed.js).
+  const spotFeed = new SpotFeed("tbspots", CONFIG.defaults.lastInterval);
 
   async function fetchSpots() {
     setStatus('checking', 'Checking…');
-    const mins = Number(document.getElementById("lastInterval").value) || CONFIG.defaults.lastInterval;
+    const mins = readWindow(document.getElementById("lastInterval"), CONFIG.defaults.lastInterval);
     persistTableState();
 
     try {
-      const res = await fetch(`/tbspots?lastInterval=${mins}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      cachedSpots = await res.json();
+      spotFeed.setMinutes(mins);
+      await spotFeed.refresh();
+      cachedSpots = spotFeed.spots;
       renderTable();
       setStatus('connected', 'Connected');
       setLastUpdated();
@@ -103,7 +101,7 @@ function setLastUpdated() {
   }
 
   function renderTable() {
-    const mins = Number(document.getElementById("lastInterval").value) || CONFIG.defaults.lastInterval;
+    const mins = windowMinutes(document.getElementById("lastInterval").value, CONFIG.defaults.lastInterval);
     const threshold = Number(document.getElementById("threshold").value) || CONFIG.defaults.threshold;
 
     const now = Date.now();
@@ -323,7 +321,7 @@ function setLastUpdated() {
     const reloadSelect = document.getElementById("reloadInterval");
     if (e.key === "lastInterval" && e.newValue && e.newValue !== document.getElementById("lastInterval").value) {
       document.getElementById("lastInterval").value = e.newValue;
-      fetchSpots();
+      staleRefetch.request();
     } else if (e.key === "reload" && e.newValue !== null && e.newValue !== reloadSelect.value) {
       reloadSelect.value = e.newValue;        // one Auto Reload setting for Map and Table
       setReloadInterval(Number(reloadSelect.value));

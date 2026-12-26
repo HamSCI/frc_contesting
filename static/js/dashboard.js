@@ -20,6 +20,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabButtons = document.querySelectorAll(".dash-tab-btn");
   const frames = document.querySelectorAll(".dash-frame");
 
+  // The tab shown first, so a frame that asks before activate() runs still
+  // gets an answer.
+  const firstView = new URLSearchParams(window.location.search).get("view") || "map";
+  let activeId = ([...tabButtons].find(b => b.dataset.view === firstView) || tabButtons[0])?.dataset.target ?? null;
+
   function setUrlParams(update) {
     const p = new URLSearchParams(window.location.search);
     update(p);
@@ -32,6 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function activate(view, push) {
     const btn = [...tabButtons].find(b => b.dataset.view === view) || tabButtons[0];
     const targetId = btn.dataset.target;
+    activeId = targetId;
     tabButtons.forEach(b => b.classList.toggle("active", b === btn));
     frames.forEach(f => {
       const active = f.id === targetId;
@@ -54,6 +60,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }));
   window.addEventListener("popstate", () => {
     activate(new URLSearchParams(window.location.search).get("view") || "map", false);
+  });
+
+  // A frame that loads after the last frc-tab message asks which tab is
+  // active (pollWhileVisible, spotfeed.js); answer it at once.
+  window.addEventListener("message", ev => {
+    if (ev.origin !== window.location.origin || !ev.data || ev.data.type !== "frc-hello") return;
+    try { ev.source.postMessage({ type: "frc-tab", active: activeId }, window.location.origin); }
+    catch (e) { /* frame gone */ }
   });
 
   // A frame asks to show another tab (e.g. the Bands view's "Open in Map").

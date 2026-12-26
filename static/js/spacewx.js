@@ -204,7 +204,7 @@ const SpaceWx = (() => {
 
   async function pollLocal() {
     try {
-      local = await (await fetch("/api/psws", { cache: "no-store" })).json();
+      local = await (await fetch("api/psws", { cache: "no-store" })).json();
     } catch (e) {
       local = null;
     }
@@ -238,7 +238,7 @@ const SpaceWx = (() => {
 
   async function poll() {
     try {
-      const res = await fetch("/api/spacewx", { cache: "no-store" });
+      const res = await fetch("api/spacewx", { cache: "no-store" });
       render(await res.json());
     } catch (e) {
       render({ enabled: true, errors: { server: String(e) } });
@@ -254,9 +254,9 @@ const SpaceWx = (() => {
       el("swx-local").hidden = !open || !el("swx-local").innerHTML;
     });
     poll();
-    setInterval(poll, POLL_MS);
+    pollWhileVisible(poll, POLL_MS, undefined, "swx");
     pollLocal();
-    setInterval(pollLocal, 2 * POLL_MS);
+    pollWhileVisible(pollLocal, 2 * POLL_MS, undefined, "swx-local");
   });
   return { poll };
 })();

@@ -49,6 +49,8 @@ This documentation serves to:
 | November 18, 2026 | Claude Opus 5.5 | claude-opus-5-5 | States tab → 85 ARRL/RAC Sweepstakes sections | Owen Ruzanski |
 | November 18, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Issue #77: FRC/W3USR/HamSCI logos, About panel, credits and funding | Owen Ruzanski |
 | December 8, 2026 | Claude Opus 5.5 | claude-opus-5-5 | Full HF tab: one 0–30 MHz waterfall from a single radiod spectrum channel | Owen Ruzanski |
+| December 24, 2026 | Claude Opus 5.5, Claude Sonnet 5.5 | claude-opus-5-5, claude-sonnet-5-5 | Lean version for PSWS stations: SQLite, nginx at /frc/, compact and incremental answers (branch `psws-lean`) | Michael Hauan |
+| December 26, 2026 | Claude Opus 5.6 | claude-opus-5-6 | MongoDB setup text replaced in the guides; pull request prepared | Michael Hauan |
 
 ### Current Model
 
@@ -948,6 +950,23 @@ ARDC is listed as a funder on the dashboard and in the docs too, at the develope
 
 **Also on December 8, after the first commit**: the branches were split per feature (`full-hf-spectrum`, `sweepstakes-sections`, `acknowledgments-77`), merged into `dashboard-integration` and pushed. The top-level README was brought up to date on `dashboard-integration`. It now has the FRC name and logos, a tab-by-tab feature table, both ingest paths (sigmond and WSPRDaemon) in the architecture and data flow, Waterfall and click-to-listen sections, and the current spot schema. Stale troubleshooting (ExtraMarkers, a CDN suggestion that broke offline-first) was replaced. All internal links were checked.
 
+### Session 24: Lean Version for PSWS Stations (branch `psws-lean`)
+**Date**: December 24–26, 2026
+**Models**: Claude Opus 5.5 (claude-opus-5-5) and Claude Sonnet 5.5 (claude-sonnet-5-5) for the code; Claude Opus 5.6 (claude-opus-5-6) for the guide updates
+**Contributor**: Michael Hauan (AC0G)
+**Commits**: `4260277`..`ea632a7`, on top of `dashboard-integration` at `4eca74a`
+**Scope**: The same pages at a cost every PSWS station can carry, after a side-by-side trial against the original on W2NAF.
+
+**Activities**:
+- **SQLite replaces MongoDB.** `frc-spot-store` alone writes `/var/lib/frc/spots.db`: nine fields per spot, about 75 bytes, one unique key, 7-day retention. `storedb/storedb.py` writes the same table.
+- **Less work per request.** `/spots` and `/tbspots` send compact rows; the PSWS bins are counted in SQL; the browser asks only for spots newer than the last it holds; hidden pages stop polling; time windows are bounded to 1–1440 minutes.
+- **nginx serves the dashboard at `/frc/`.** One gunicorn worker listens on a unix socket; nginx serves the static files.
+- **Installers.** The shell scripts carry the executable bit. They did not before, so `install.sh` stopped at `ensure-user.sh`.
+
+**Verified**: 24 comparison runs of original and SQLite prototype on W2NAF: 22 the same, 2 different because one store had taken in the newest minute before the other. Test suites: 237 pytest, 40 node. Running on AC0G-ND and W2NAF since December 24, 2026.
+
+**Not done**: spots stored in MongoDB do not move across; `docs/REQUIREMENTS.md` still describes the MongoDB design.
+
 ## Version History
 
 | Version | Date | Changes | Model Used |
@@ -973,6 +992,7 @@ ARDC is listed as a funder on the dashboard and in the docs too, at the develope
 | 2.8 | November 18, 2026 | Added Session 21: States tab → ARRL/RAC Sweepstakes sections | Claude Opus 5.5 (claude-opus-5-5) |
 | 2.9 | November 18, 2026 | Added Session 22: #77 logos, credits and funding | Claude Opus 5.5 (claude-opus-5-5) |
 | 3.0 | December 8, 2026 | Added Session 23: Full HF (0–30 MHz) tab | Claude Opus 5.5 (claude-opus-5-5) |
+| 3.1 | December 26, 2026 | Added Session 24: lean version for PSWS stations | Claude Opus 5.6 (claude-opus-5-6) |
 
 ---
 

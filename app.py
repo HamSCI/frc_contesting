@@ -12,7 +12,6 @@ Project: HamSCI Personal Space Weather Station Dashboard Development
 import os
 
 from flask import Flask
-from pymongo import MongoClient
 from dotenv import load_dotenv
 
 
@@ -21,48 +20,33 @@ def create_app():
     Flask application factory.
 
     Creates and configures the Flask application with:
-    - MongoDB database connection (from environment variables)
+    - Spots database path (SQLite, from the FRC_SPOTS_DB environment variable)
     - CQ zone geographic data (loaded from GeoJSON)
     - Route blueprints (views and API)
 
     Returns:
         Flask: Configured Flask application instance
-
-    Raises:
-        ValueError: If MONGODB_PASSWORD environment variable is not set
     """
     # Load environment variables from .env file
     load_dotenv()
 
     # Create Flask app
     app = Flask(__name__,
-                static_url_path='',
                 static_folder='static',
                 template_folder='templates')
 
+    # Behind the station's nginx the app lives at /frc/.  nginx sends
+    # X-Forwarded-Prefix: /frc; ProxyFix turns it into SCRIPT_NAME so that
+    # url_for() makes /frc/... links.  With no proxy the header is absent and
+    # the app answers at /.  The one gunicorn socket is reachable only on this
+    # host, so these headers are trusted.
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_prefix=1)
+
     # --- Database Configuration ---
-    # Connect to MongoDB instance running WSPRDaemon database
-    mongodb_host = os.getenv('MONGODB_HOST', 'localhost')
-    mongodb_port = os.getenv('MONGODB_PORT', '27017')
-    mongodb_username = os.getenv('MONGODB_USERNAME', 'admin')
-    mongodb_password = os.getenv('MONGODB_PASSWORD')
-    mongodb_database = os.getenv('MONGODB_DATABASE', 'wspr_db')
-
-    if not mongodb_password:
-        raise ValueError(
-            "MONGODB_PASSWORD environment variable is not set. "
-            "Please create a .env file (see .env.example)"
-        )
-
-    # Construct MongoDB connection URI
-    mongodb_uri = f"mongodb://{mongodb_username}:{mongodb_password}@{mongodb_host}:{mongodb_port}"
-    client = MongoClient(mongodb_uri)
-    db = client[mongodb_database]
-
-    # Store database references on app config for access via current_app
-    app.config['MONGODB_CLIENT'] = client
-    app.config['MONGODB_DB'] = db
-    app.config['SPOTS_COLLECTION'] = db['spots']
+    # SQLite spots database written by frc-spot-store (or storedb/storedb.py).
+    # services.spots opens it read-only, one connection per query.
+    app.config['SPOTS_DB'] = os.getenv('FRC_SPOTS_DB', '/var/lib/frc/spots.db')
 
     # --- Receiver Configuration ---
     # Loaded from .env (see .env.example for variable names)

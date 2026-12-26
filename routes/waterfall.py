@@ -28,8 +28,8 @@ waterfall_bp = Blueprint('waterfall', __name__)
 CONTROL_SOCKET = os.getenv('FRC_CONTROL_SOCKET', '/run/frc-dashboard/control.sock')
 
 
-def _control_get(path, timeout=10.0):
-    """GET `path` on the supervisor's unix-socket HTTP server -> (status, json)."""
+def _control_get_raw(path, timeout=10.0):
+    """GET `path` on the supervisor's unix-socket HTTP server -> (status, body bytes)."""
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(timeout)
         s.connect(CONTROL_SOCKET)
@@ -42,6 +42,12 @@ def _control_get(path, timeout=10.0):
             chunks.append(chunk)
     head, _, body = b''.join(chunks).partition(b'\r\n\r\n')
     status = int(head.split(b' ', 2)[1])
+    return status, body
+
+
+def _control_get(path, timeout=10.0):
+    """Like _control_get_raw, with the body parsed as JSON -> (status, json)."""
+    status, body = _control_get_raw(path, timeout)
     return status, json.loads(body)
 
 
@@ -63,12 +69,19 @@ def _spectrum_relay(endpoint, what):
         span = 0.0
     query = f'since={since}' + (f'&span={span:g}' if span else '')
     try:
-        status, payload = _control_get(f'/x/frc-dashboard/{endpoint}?{query}')
+        status, body = _control_get_raw(f'/x/frc-dashboard/{endpoint}?{query}')
     except (OSError, ValueError, IndexError) as e:
         return jsonify({'running': False,
                         'error': f'{what} service unavailable ({e.__class__.__name__}); '
                                  'it runs inside the frc-dashboard sigmond service'}), 503
-    return jsonify(payload), status
+    # The supervisor already sends JSON; pass its bytes through (no parse and
+    # re-serialise of a multi-MB body).  An empty or non-JSON body (e.g. an
+    # error page) takes the old 503 path the pages know how to show.
+    if body.lstrip()[:1] not in (b'{', b'['):
+        return jsonify({'running': False,
+                        'error': f'{what} service unavailable (ValueError); '
+                                 'it runs inside the frc-dashboard sigmond service'}), 503
+    return Response(body, status=status, mimetype='application/json')
 
 
 @waterfall_bp.route('/api/waterfall')

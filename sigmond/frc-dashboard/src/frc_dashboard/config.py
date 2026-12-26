@@ -2,21 +2,23 @@
 Native config for frc-dashboard (CLIENT-CONTRACT §1).
 
 /etc/frc-dashboard/frc-dashboard-config.toml holds only the web-server knobs.
-Station identity defaults to sigmond's coordination.env (STATION_*), and the
-MongoDB connection comes from /etc/frc-contesting/mongodb.env — the same
-credentials frc-spot-store writes with.
+Station identity defaults to sigmond's coordination.env (STATION_*).  The
+spots come from the SQLite file frc-spot-store writes (FRC_SPOTS_DB, default
+/var/lib/frc/spots.db), which the app opens read-only.
 """
 
 from __future__ import annotations
 
 import copy
+import logging
 import os
 import tomllib
 from pathlib import Path
 
 CLIENT = 'frc-dashboard'
+log = logging.getLogger(CLIENT)
 CONFIG_PATH = Path(os.environ.get('FRC_DASHBOARD_CONFIG', f'/etc/{CLIENT}/{CLIENT}-config.toml'))
-MONGODB_ENV_PATH = Path('/etc/frc-contesting/mongodb.env')
+SPOTS_DB_DEFAULT = '/var/lib/frc/spots.db'
 COORDINATION_ENV_PATH = Path('/etc/sigmond/coordination.env')
 
 # sigmond/frc-dashboard/src/frc_dashboard/config.py → repository root
@@ -24,10 +26,12 @@ DEFAULT_APP_ROOT = Path(__file__).resolve().parents[4]
 
 DEFAULTS: dict = {
     'server': {
-        'bind': '0.0.0.0',
-        'port': 5000,
-        'workers': 2,
-        'threads': 4,
+        # One gunicorn worker on a unix socket; the station's nginx serves
+        # it at /frc/.  Eight threads cover the page's polls plus the
+        # listen-audio streams (max_listeners below).
+        'socket': '/run/frc-dashboard/gunicorn.sock',
+        'workers': 1,
+        'threads': 8,
         'timeout_sec': 120,
     },
     'station': {
@@ -74,6 +78,10 @@ DEFAULTS: dict = {
 }
 
 
+# [server] workers and threads in the pre-lean template.
+OLD_WORKERS_THREADS = (2, 4)
+
+
 def deep_merge(base: dict, over: dict) -> dict:
     out = copy.deepcopy(base)
     for k, v in (over or {}).items():
@@ -90,6 +98,24 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
             user = tomllib.load(f)
     except FileNotFoundError:
         user = {}
+    server = user.get('server') or {}
+    old = [k for k in ('bind', 'port') if k in server]
+    if old:
+        # TCP listening moved to nginx; the keys do nothing now.
+        log.warning('[server] %s in %s ignored: gunicorn listens on a unix socket '
+                    '(server.socket) behind nginx', '/'.join(old), path)
+        for k in old:
+            del server[k]
+    if server.get('workers') == OLD_WORKERS_THREADS[0] \
+            and server.get('threads') == OLD_WORKERS_THREADS[1]:
+        # The pre-lean template's pair.  The config is rendered only when
+        # absent, so an upgraded station keeps it; any other pair is the
+        # operator's choice and stays.
+        new = (DEFAULTS['server']['workers'], DEFAULTS['server']['threads'])
+        log.warning('[server] workers = %d, threads = %d in %s is the old template default; '
+                    'using workers = %d, threads = %d.  Set another pair to keep your own.',
+                    *OLD_WORKERS_THREADS, path, *new)
+        server['workers'], server['threads'] = new
     return deep_merge(DEFAULTS, user)
 
 
@@ -130,12 +156,9 @@ def read_env_file(path: Path) -> dict:
 def app_environment(cfg: dict) -> dict:
     """Environment for the Flask app (see app.py / .env.example)."""
     env = dict(os.environ)
-    if not env.get('MONGODB_PASSWORD'):
-        try:
-            env.update({k: v for k, v in read_env_file(MONGODB_ENV_PATH).items()
-                        if k not in env})
-        except OSError:
-            pass
+    # Per-instance override: FRC_SPOTS_DB in /etc/frc-dashboard/env/<instance>.env
+    # (match frc-spot-store's [store] path if that was moved).
+    env.setdefault('FRC_SPOTS_DB', SPOTS_DB_DEFAULT)
     call, grid = station(cfg)
     env['RECEIVER_CALLSIGN'] = call
     if grid:

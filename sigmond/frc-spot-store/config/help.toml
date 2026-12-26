@@ -9,7 +9,7 @@ title  = "Sink poll interval (s)"
 hidden = true
 
 [sink.batch_size]
-title  = "Rows per MongoDB batch"
+title  = "Rows per sink batch"
 hidden = true
 
 [sink.start_at]
@@ -32,15 +32,15 @@ help  = "FT8 decoded by psk-recorder. Spots without a grid locator are skipped."
 title = "Store FT4 spots"
 help  = "FT4 decoded by psk-recorder. Spots without a grid locator are skipped."
 
-[mongodb.collection]
-title  = "MongoDB collection"
+[store.path]
+title  = "Spots database (SQLite)"
 hidden = true
 
-[mongodb.retention_days]
+[store.retention_days]
 title          = "Days of spots to keep"
-help           = """MongoDB deletes spots older than this (TTL index on `ts`).
-FT8 is roughly 100-150 MB/day uncompressed on a busy receiver. 0 keeps forever."""
-example        = "30"
+help           = """frc-spot-store deletes spots older than this (checked hourly).
+A busy receiver stores about 75 bytes per spot. 0 keeps forever."""
+example        = "7"
 validator_hint = "integer >= 0"
 
 [station.rx_callsign]

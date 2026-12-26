@@ -68,10 +68,11 @@ class SinkReader:
 
     # Per-target ORDER BY id LIMIT 1 rides idx_pending_uploads_target
     # (target_db, target_table, id); MIN/MAX with a WHERE would scan the table.
+    _EDGE = ('SELECT id FROM pending_uploads WHERE target_db = ? '
+             "AND target_table = 'spots' ORDER BY id {} LIMIT 1")
+
     def _edge(self, tdb: str, order: str) -> Optional[int]:
-        row = self._query(
-            'SELECT id FROM pending_uploads WHERE target_db = ? '
-            f"AND target_table = 'spots' ORDER BY id {order} LIMIT 1", (tdb,))
+        row = self._query(self._EDGE.format(order), (tdb,))
         return row[0][0] if row else None
 
     def id_bounds(self) -> tuple[int, int]:
@@ -88,14 +89,42 @@ class SinkReader:
         """Oldest surviving spot row id per target_db (trim is per-target)."""
         return {t: v for t in SPOT_TARGETS if (v := self._edge(t, 'ASC')) is not None}
 
+    # One query per target: each is a range read on idx_pending_uploads_target
+    # (target_db, target_table, id), already in id order.  A single query with
+    # target_db IN (...) would need a temp B-tree to merge the two ranges.
+    _FETCH = ('SELECT id, target_db, payload_json FROM pending_uploads '
+              "WHERE target_db = ? AND target_table = 'spots' AND id > ? "
+              'ORDER BY id LIMIT ?')
+
+    def plan_queries(self) -> list[tuple[str, tuple]]:
+        """The SQL this reader runs, with sample parameters (for plan checks)."""
+        return [(self._FETCH, ('wspr', 0, 100))] + [
+            (self._EDGE.format(o), ('wspr',)) for o in ('ASC', 'DESC')]
+
+    def _target_rows(self, con, tdb: str, after_id: int, limit: int) -> list:
+        return con.execute(self._FETCH, (tdb, after_id, limit)).fetchall()
+
     def fetch(self, after_id: int, limit: int) -> list[SinkRow]:
-        rows = self._query(
-            'SELECT id, target_db, payload_json FROM pending_uploads '
-            "WHERE id > ? AND target_table = 'spots' AND target_db IN (?, ?) "
-            'ORDER BY id LIMIT ?',
-            (after_id, *SPOT_TARGETS, limit))
+        """The next `limit` spot rows above after_id, in id order, over both targets."""
+        try:
+            con = self._connect()
+            rows = []
+            # One read transaction: both targets see the same snapshot.  Read
+            # one after the other in autocommit, a wspr row committed between
+            # the reads could sit below a psk row the second read returns, and
+            # the cursor would skip it.
+            con.execute('BEGIN')
+            try:
+                for tdb in SPOT_TARGETS:
+                    rows += self._target_rows(con, tdb, after_id, limit)
+            finally:
+                con.rollback()
+        except sqlite3.Error:
+            self.close()
+            raise
+        rows.sort()
         out = []
-        for rid, tdb, pj in rows:
+        for rid, tdb, pj in rows[:limit]:
             try:
                 payload = json.loads(pj)
             except (TypeError, ValueError):

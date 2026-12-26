@@ -144,8 +144,9 @@ def test_listener_cap_and_close_releases_channel(mgr):
 def test_idle_listener_expires(mgr):
     _, r = mgr.open(14e6, 'usb')
     mgr.listeners[r['sid']].last_seen -= 16
+    ctl = mgr.control
     mgr.tick()
-    assert r['sid'] not in mgr.listeners and mgr.control.removed
+    assert r['sid'] not in mgr.listeners and ctl.removed
 
 
 def test_waiting_reader_does_not_keep_listener_alive(mgr):
@@ -173,3 +174,59 @@ def test_audio_is_s16le_and_new_reader_replaces_old(mgr):
     with pytest.raises(StopIteration):
         next(gen)
     assert mgr.audio('unknown') is None
+
+
+def test_control_closed_when_last_listener_leaves_and_reopened(mgr, monkeypatch):
+    closed = []
+    monkeypatch.setattr(FakeControl, 'close', lambda self: closed.append(self))
+    a = mgr.open('14225000', 'usb')[1]['sid']
+    b = mgr.open('7100000', 'lsb')[1]['sid']
+    first = mgr.control
+    mgr.close(a)
+    assert closed == [] and mgr.control is first          # one listener left
+    mgr.close(b)
+    assert closed == [first] and mgr.control is None      # last one gone
+    code, r = mgr.open('14225000', 'usb')                 # join after leave
+    assert code == 200 and mgr.control is not None and mgr.control is not first
+    assert mgr.close(r['sid'])[0] == 200 and len(closed) == 2
+
+
+def test_idle_expiry_closes_control_and_join_races_are_safe(mgr, monkeypatch):
+    closed = []
+    monkeypatch.setattr(FakeControl, 'close', lambda self: closed.append(self))
+    a = mgr.open('14225000', 'usb')[1]['sid']
+    mgr.listeners[a].last_seen -= 100
+    mgr.tick()
+    assert mgr.control is None and len(closed) == 1
+    # a listener registered before the check keeps the control open
+    sid = mgr.open('14225000', 'usb')[1]['sid']
+    mgr._close_control_if_idle()
+    assert mgr.control is not None
+    mgr.close(sid)
+
+
+def test_concurrent_leaves_release_both_channels_and_close_control_once(mgr, monkeypatch):
+    closed = []
+    monkeypatch.setattr(FakeControl, 'close', lambda self: closed.append(self))
+    a = mgr.open('14225000', 'usb')[1]['sid']
+    b = mgr.open('7100000', 'lsb')[1]['sid']
+    ssrc_a, ssrc_b = mgr.listeners[a].ssrc, mgr.listeners[b].ssrc
+    ctl = mgr.control
+    in_a, go_a = threading.Event(), threading.Event()
+    real = mgr._release_channel
+
+    def slow_release(lst):
+        if lst.ssrc == ssrc_a:
+            in_a.set()                       # A is inside _destroy ...
+            assert go_a.wait(5)              # ... until B has fully left
+        real(lst)
+    monkeypatch.setattr(mgr, '_release_channel', slow_release)
+    ta = threading.Thread(target=mgr.close, args=(a,))
+    ta.start()
+    assert in_a.wait(5)
+    mgr.close(b)                             # B empties the listener set
+    assert not mgr.listeners and closed == [] and mgr.control is ctl
+    go_a.set()
+    ta.join(5)
+    assert sorted(ctl.removed) == sorted([ssrc_a, ssrc_b])
+    assert closed == [ctl] and mgr.control is None

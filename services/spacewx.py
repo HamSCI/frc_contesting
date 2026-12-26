@@ -42,7 +42,10 @@ CACHE = os.path.join(tempfile.gettempdir(), 'frc-spacewx.json')
 TIMEOUT = 15
 
 # name -> (path, refresh seconds).  The 1-minute solar-wind summaries are a
-# few bytes; the full RTSW plasma file (~3 MB) is only read for density.
+# few bytes; the full RTSW plasma file (~2-3 MB) is only read for density.
+# Checked 2026-12-24: SWPC's product list has no 2-hour plasma product any
+# more (products/solar-wind/plasma-2-hour.json answers 404; products/summary
+# carries speed and mag only), so rtsw_wind_1m.json stays the density source.
 PRODUCTS = {
     'xray':     ('/json/goes/primary/xrays-6-hour.json', 120),
     'protons':  ('/json/goes/primary/integral-protons-6-hour.json', 300),
@@ -204,12 +207,13 @@ class SpaceWeather:
             cutoff = now - HISTORY_SEC
             h[key] = [p for p in series if (_iso(p[0]) or now) >= cutoff]
 
-    def _maybe_refresh(self) -> None:
-        """Refresh in the background if anything is due; never block a request."""
+    def _maybe_refresh(self, data: dict) -> None:
+        """Refresh in the background if anything is due; never block a request.
+
+        ``data`` is the cache the caller already parsed for this request."""
         with self.lock:
             if self._refreshing:
                 return
-            data = self._read()
             now = _now()
             due = any(now - data['fetched'].get(n, 0) >= every for n, (_, every) in PRODUCTS.items())
             if not due:
@@ -227,8 +231,8 @@ class SpaceWeather:
     def summary(self) -> dict:
         if not self.enabled:
             return {'enabled': False}
-        self._maybe_refresh()
         d = self._read()
+        self._maybe_refresh(d)
         raw, now = d['raw'], _now()
 
         def last(name):
@@ -273,8 +277,9 @@ class SpaceWeather:
     def aurora(self) -> dict:
         if not self.enabled:
             return {'enabled': False}
-        self._maybe_refresh()
-        a = self._read()['raw'].get('aurora')
+        d = self._read()
+        self._maybe_refresh(d)
+        a = d['raw'].get('aurora')
         return {'enabled': True, **a} if a else {'enabled': True, 'cells': []}
 
 

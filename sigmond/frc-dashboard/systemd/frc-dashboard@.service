@@ -1,8 +1,7 @@
 [Unit]
 Description=frc-dashboard — FRC contesting/DXing dashboard web UI (%i)
 Documentation=https://github.com/HamSCI/frc_contesting
-After=network.target mongod.service frc-spot-store@%i.service
-Wants=mongod.service
+After=network.target frc-spot-store@%i.service
 StartLimitIntervalSec=300
 StartLimitBurst=20
 
@@ -13,16 +12,21 @@ Group=frc
 SupplementaryGroups=sigmond
 # CLIENT-CONTRACT §4: station identity + per-instance env, both optional.
 EnvironmentFile=-/etc/sigmond/coordination.env
-EnvironmentFile=-/etc/frc-contesting/mongodb.env
 EnvironmentFile=-/etc/frc-dashboard/env/%i.env
 Environment=MALLOC_ARENA_MAX=2
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/local/bin/frc-dashboard daemon --instance %i
 
-# Read-only web app: serves files from the checkout, talks to MongoDB on
-# 127.0.0.1.  Nothing on disk is written.
+# Read-only web app: serves files from the checkout and reads the spots
+# database read-only.  /var/lib/frc must still be writable for SQLite's WAL
+# -shm sidecar; StateDirectory makes it so (and creates it, owned by frc,
+# if frc-spot-store has not yet).
 RuntimeDirectory=frc-dashboard
-RuntimeDirectoryMode=0750
+# 0755 so nginx (www-data) can reach gunicorn.sock; the control socket in
+# here is 0660 on its own.
+RuntimeDirectoryMode=0755
+StateDirectory=frc
+StateDirectoryMode=0750
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

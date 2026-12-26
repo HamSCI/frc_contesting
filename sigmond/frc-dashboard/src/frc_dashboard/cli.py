@@ -24,9 +24,8 @@ import tomllib
 from pathlib import Path
 
 from . import __version__
-from .config import (CLIENT, CONFIG_PATH, DEFAULTS, MONGODB_ENV_PATH, app_environment,
-                     app_root, deep_merge, load_config, station, station_env,
-                     to_toml)
+from .config import (CLIENT, CONFIG_PATH, DEFAULTS, app_environment, app_root,
+                     deep_merge, load_config, station, station_env, to_toml)
 
 CONTRACT_VERSION = '0.8'
 REPO_DIR = Path(__file__).resolve().parents[2]          # sigmond/frc-dashboard
@@ -100,18 +99,19 @@ def _inventory(args) -> int:
             'data_path': {
                 'kind': 'other',
                 'details': {
-                    'description': 'reads wspr_db.spots (MongoDB) populated by frc-spot-store',
+                    'description': 'reads the spots database (SQLite, read-only) populated by frc-spot-store',
                     'upstream_client': ['frc-spot-store'],
                 },
             },
             'data_sinks': [],
-            'http_port': int(cfg['server']['port']),
+            'http_port': None,          # no TCP port: gunicorn is on a unix socket behind nginx
+            'http_socket': cfg['server']['socket'],
             'http_health': live.get('state', 'stopped'),
             'control_socket': CONTROL_SOCKET,
             'deploy_toml_path': str(REPO_DIR / 'deploy.toml'),
         }],
         'deps': {'git': [], 'pypi': [{'name': n} for n in
-                                     ('flask', 'gunicorn', 'pymongo', 'maidenhead', 'shapely')]},
+                                     ('flask', 'gunicorn', 'maidenhead', 'shapely')]},
         'issues': issues,
     })
     return 0
@@ -151,9 +151,9 @@ def cmd_validate(args) -> int:
         if not (root / rel).exists():
             issue('fail', f'dashboard file missing: {root / rel}')
 
-    port = cfg['server']['port']
-    if not isinstance(port, int) or not 1 <= port <= 65535:
-        issue('fail', f'server.port {port!r} invalid')
+    sock = cfg['server']['socket']
+    if not isinstance(sock, str) or not sock.startswith('/'):
+        issue('fail', f'server.socket {sock!r} must be an absolute path')
 
     call, grid = station(cfg)
     if call == 'Unknown':
@@ -167,21 +167,21 @@ def cmd_validate(args) -> int:
         except Exception as e:
             issue('fail', f'receiver grid {grid!r} invalid: {e}')
 
-    env = app_environment(cfg)
-    if not env.get('MONGODB_PASSWORD'):
-        issue('fail', f'MongoDB credentials not found (env MONGODB_* or {MONGODB_ENV_PATH})')
+    db = app_environment(cfg)['FRC_SPOTS_DB']
+    if not os.path.exists(db):
+        issue('warn', f'spots database {db} not found (is frc-spot-store running?)')
     else:
         try:
-            from pymongo import MongoClient
-            from urllib.parse import quote_plus
-            uri = (f"mongodb://{quote_plus(env['MONGODB_USERNAME'])}:{quote_plus(env['MONGODB_PASSWORD'])}"
-                   f"@{env.get('MONGODB_HOST', '127.0.0.1')}:{env.get('MONGODB_PORT', '27017')}/?authSource=admin")
-            with MongoClient(uri, serverSelectionTimeoutMS=3000) as c:
-                c.admin.command('ping')
-                if c[env.get('MONGODB_DATABASE', 'wspr_db')]['spots'].estimated_document_count() == 0:
-                    issue('warn', 'wspr_db.spots is empty (is frc-spot-store running?)')
+            import sqlite3
+            from urllib.parse import quote
+            con = sqlite3.connect(f'file:{quote(db)}?mode=ro', uri=True, timeout=3)
+            try:
+                if con.execute('SELECT 1 FROM spots LIMIT 1').fetchone() is None:
+                    issue('warn', f'{db} has no spots yet (is frc-spot-store running?)')
+            finally:
+                con.close()
         except Exception as e:
-            issue('fail', f'MongoDB ping failed: {e}')
+            issue('fail', f'spots database query failed: {e}')
 
     w = cfg.get('waterfall', {})
     if w.get('enabled', True):

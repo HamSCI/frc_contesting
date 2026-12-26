@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sweepstakes Sections Heard</title>
-  <link rel="stylesheet" href="css/style.css">
-  <script src="js/turf.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/turf.min.js') }}"></script>
 </head>
 
 <body class="table-page">
@@ -21,7 +21,7 @@
   <div id="controls">
     <div class="field">
       <label for="lastInterval">Last Minutes</label>
-      <input id="lastInterval" type="number" value="15" min="1">
+      <input id="lastInterval" type="number" value="15" min="1" max="1440" step="1">
     </div>
 
     <div class="field">
@@ -71,10 +71,11 @@
     <div id="statesTable" class="spots-table-container"></div>
   </div>
 
-  <script src="js/config.js"></script>
-  <script src="js/utils.js"></script>
-  <script src="js/viewstate.js"></script>
-  <script src="js/spot_symbols.js"></script>
-  <script src="js/states.js"></script>
+  <script src="{{ url_for('static', filename='js/config.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/viewstate.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spot_symbols.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spotfeed.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/states.js') }}"></script>
 </body>
 </html>

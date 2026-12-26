@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Frankford Radio Club – HamSCI Contesting Dashboard</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
 <body class="dashboard-page">
@@ -12,9 +12,9 @@
     <div class="dash-brand" title="Built for the Frankford Radio Club on the HamSCI Personal Space Weather Station network">Frankford Radio Club – HamSCI Contesting Dashboard<span class="dash-brand-sub">Contesting &amp; DXing</span></div>
     <!-- Sponsor/partner logos (#77), vendored under static/img/logos (FR-OFF-06). -->
     <div class="dash-logos">
-      <a class="dash-logo" href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="45" height="40"></a>
-      <a class="dash-logo" href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="36" height="36"></a>
-      <a class="dash-logo" href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI, Ham Radio Science Citizen Investigation"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="22"></a>
+      <a class="dash-logo" href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="{{ url_for('static', filename='img/logos/frc-logo.png') }}" alt="Frankford Radio Club" width="45" height="40"></a>
+      <a class="dash-logo" href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="{{ url_for('static', filename='img/logos/w3usr-logo-512.png') }}" alt="W3USR" width="36" height="36"></a>
+      <a class="dash-logo" href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI, Ham Radio Science Citizen Investigation"><img src="{{ url_for('static', filename='img/logos/hamsci-logo-white.svg') }}" alt="HamSCI" height="22"></a>
     </div>
     <div class="dash-tabs">
       <button class="dash-tab-btn active" data-target="map-frame" data-view="map">Map</button>
@@ -43,9 +43,9 @@
         <button id="aboutClose" class="modal-close" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="about-logos">
-        <a href="https://www.gofrc.org/" target="_blank" rel="noopener"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="67" height="60"></a>
-        <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="56" height="56"></a>
-        <a href="https://hamsci.org/" target="_blank" rel="noopener"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="32"></a>
+        <a href="https://www.gofrc.org/" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='img/logos/frc-logo.png') }}" alt="Frankford Radio Club" width="67" height="60"></a>
+        <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='img/logos/w3usr-logo-512.png') }}" alt="W3USR" width="56" height="56"></a>
+        <a href="https://hamsci.org/" target="_blank" rel="noopener"><img src="{{ url_for('static', filename='img/logos/hamsci-logo-white.svg') }}" alt="HamSCI" height="32"></a>
       </div>
       <p>The Frankford Radio Club – HamSCI Contesting Dashboard shows HF propagation heard by this station's
         Personal Space Weather Station receiver, for <a href="https://www.gofrc.org/" target="_blank" rel="noopener">Frankford Radio Club</a> contesters.</p>
@@ -71,23 +71,23 @@
 
   <div class="dash-frames">
     <!-- The page's query string (all view settings, #62) is passed to every frame. -->
-    <iframe id="map-frame" class="dash-frame active" data-view="map" src="/map{{ qs }}"></iframe>
-    <iframe id="table-frame" class="dash-frame" data-view="table" src="/table{{ qs }}"></iframe>
-    <iframe id="states-frame" class="dash-frame" data-view="states" data-src="/states{{ qs }}"></iframe>
+    <iframe id="map-frame" class="dash-frame active" data-view="map" src="{{ url_for('views.map_view') }}{{ qs }}"></iframe>
+    <iframe id="table-frame" class="dash-frame" data-view="table" src="{{ url_for('views.table') }}{{ qs }}"></iframe>
+    <iframe id="states-frame" class="dash-frame" data-view="states" data-src="{{ url_for('views.states') }}{{ qs }}"></iframe>
     <!-- Loaded on first use: its mini waterfalls use the radiod spectrum channels while watched. -->
-    <iframe id="bands-frame" class="dash-frame" data-view="bands" data-src="/bands{{ qs }}"></iframe>
+    <iframe id="bands-frame" class="dash-frame" data-view="bands" data-src="{{ url_for('views.bands') }}{{ qs }}"></iframe>
     <!-- Loaded on first use: it opens radiod spectrum channels while watched. -->
-    <iframe id="waterfall-frame" class="dash-frame" data-view="waterfall" data-src="/waterfall{{ qs }}"></iframe>
+    <iframe id="waterfall-frame" class="dash-frame" data-view="waterfall" data-src="{{ url_for('waterfall.waterfall_view') }}{{ qs }}"></iframe>
     <!-- Loaded on first use: one 0–30 MHz radiod spectrum channel while watched. -->
-    <iframe id="spectrum-frame" class="dash-frame" data-view="spectrum" data-src="/spectrum{{ qs }}"></iframe>
+    <iframe id="spectrum-frame" class="dash-frame" data-view="spectrum" data-src="{{ url_for('waterfall.spectrum_view') }}{{ qs }}"></iframe>
   </div>
 
   <!-- Acknowledgments footer (#77): same logos and credits as the header and About panel. -->
   <footer class="dash-footer">
     <div class="dash-footer-logos">
-      <a href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="img/logos/frc-logo.png" alt="Frankford Radio Club" width="27" height="24"></a>
-      <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="img/logos/w3usr-logo-512.png" alt="W3USR" width="24" height="24"></a>
-      <a href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI"><img src="img/logos/hamsci-logo-white.svg" alt="HamSCI" height="14"></a>
+      <a href="https://www.gofrc.org/" target="_blank" rel="noopener" title="Frankford Radio Club"><img src="{{ url_for('static', filename='img/logos/frc-logo.png') }}" alt="Frankford Radio Club" width="27" height="24"></a>
+      <a href="https://www.scranton.edu/w3usr" target="_blank" rel="noopener" title="W3USR, University of Scranton Amateur Radio Club"><img src="{{ url_for('static', filename='img/logos/w3usr-logo-512.png') }}" alt="W3USR" width="24" height="24"></a>
+      <a href="https://hamsci.org/" target="_blank" rel="noopener" title="HamSCI"><img src="{{ url_for('static', filename='img/logos/hamsci-logo-white.svg') }}" alt="HamSCI" height="14"></a>
     </div>
     <p class="dash-footer-text">
       <span>Developed by Owen Ruzanski, KD3ALD, with Nathaniel Frissell, W2NAF, and Bud Trench, AA3B.</span>
@@ -96,9 +96,10 @@
     </p>
   </footer>
 
-  <script src="js/config.js"></script>
-  <script src="js/dashboard.js"></script>
-  <script src="js/spacewx.js"></script>
+  <script src="{{ url_for('static', filename='js/config.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spotfeed.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/spacewx.js') }}"></script>
 
 </body>
 </html>

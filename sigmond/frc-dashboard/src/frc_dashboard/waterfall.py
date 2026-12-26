@@ -232,11 +232,15 @@ class WaterfallManager:
             except Exception:
                 pass
             self.control = None
+        with self.lock:                      # nobody watches: free the row history
+            for b in self.bands.values():
+                b.rows.clear()
         if self.state == 'running':
             log.info('%s stopped', self.section)
         self.state = 'stopped'
 
     def _callback(self, band: Band):
+        import numpy as np
         def on_spectrum(st):
             db = st.spectrum.bin_power_db
             if db is None or len(db) == 0:
@@ -244,7 +248,7 @@ class WaterfallManager:
             scaled = (db - DB_MIN) * (255.0 / (DB_MAX - DB_MIN))
             row = scaled.clip(0, 255).astype('uint8').tobytes()
             now = time.time()
-            med = float(sorted(db)[len(db) // 2])
+            med = float(np.partition(db, len(db) // 2)[len(db) // 2])   # upper median, O(n)
             minute = int(now // 60)
             with self.lock:
                 self.seq += 1

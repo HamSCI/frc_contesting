@@ -364,7 +364,7 @@ The Personal Space Weather Station at YOUR_CALLSIGN **continuously monitors all 
 
 **Data flow:**
 1. Receiver decodes spots
-2. Uploaded to MongoDB database server
+2. Stored in a database on the station
 3. Dashboard queries database
 4. You see spots on map/table!
 

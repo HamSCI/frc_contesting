@@ -63,3 +63,15 @@ def test_alert_headlines():
                                            for m in msgs])
     assert [o[2] for o in out] == ['Watch: Geomagnetic Storm Category G1 Predicted',
                                    'Continued Alert: Electron 2MeV Integral Flux exceeded 1,000pfu']
+
+
+def test_summary_and_aurora_parse_cache_once(tmp_path, monkeypatch):
+    w = sw.SpaceWeather(cache=str(tmp_path / 'c.json'))
+    reads = []
+    real = w._read
+    monkeypatch.setattr(w, '_read', lambda: (reads.append(1), real())[1])
+    monkeypatch.setattr(w, 'refresh', lambda force=False: None)   # no network
+    w.summary()
+    assert len(reads) == 1
+    w.aurora()
+    assert len(reads) == 2

@@ -15,7 +15,7 @@ const CONFIG = {
   // Call this once (await CONFIG.loadStation()) before using CONFIG.station values.
   async loadStation() {
     try {
-      const res = await fetch('/config');
+      const res = await fetch('config');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.receiver_callsign) this.station.callsign   = data.receiver_callsign;

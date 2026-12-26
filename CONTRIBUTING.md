@@ -39,7 +39,6 @@ This project follows amateur radio traditions of courtesy, cooperation, and mutu
 
 Before contributing, ensure you have:
 - Python 3.8+ installed
-- MongoDB access (for testing database queries)
 - Modern web browser with developer tools
 - Basic understanding of Flask and JavaScript
 - Familiarity with amateur radio concepts (bands, modes, propagation)
@@ -64,12 +63,8 @@ Before contributing, ensure you have:
    ```
 
 4. **Configure local database:**
-   - Copy `.env.example` to `.env` and configure your MongoDB credentials
-   - Or use SSH tunnel to access remote database:
-     ```bash
-     ssh -L 27017:remote_host:27017 user@server
-     # Then set MONGODB_HOST=localhost in .env
-     ```
+   - Copy `.env.example` to `.env` and set `FRC_SPOTS_DB` to a spots file you can read
+   - A copy of a station's `/var/lib/frc/spots.db` works; the tests build their own and need none
 
 5. **Run development server:**
    ```bash
@@ -226,7 +221,7 @@ import json
 
 # Third-party imports second
 from flask import Flask, jsonify
-from pymongo import MongoClient
+import shapely
 
 # Local imports last
 from utils import helper_function
@@ -677,12 +672,12 @@ For technical questions, feel free to open a discussion or contact the maintaine
 - [Flask Documentation](https://flask.palletsprojects.com/)
 - [Leaflet Documentation](https://leafletjs.com/reference.html)
 - [Turf.js Documentation](https://turfjs.org/)
-- [MongoDB Query Reference](https://docs.mongodb.com/manual/reference/operator/query/)
+- [SQLite Query Language](https://www.sqlite.org/lang.html)
 
 ### Development Tools
 
 - [Postman](https://www.postman.com/) - API testing
-- [MongoDB Compass](https://www.mongodb.com/products/compass) - Database GUI
+- [DB Browser for SQLite](https://sqlitebrowser.org/) - Database GUI
 - [Visual Studio Code](https://code.visualstudio.com/) - Code editor
 - [Chrome DevTools](https://developer.chrome.com/docs/devtools/) - Browser debugging
 

@@ -40,7 +40,8 @@ const bv = {
   wf: { seq: 0, bands: {}, dbMin: -150, dbMax: -60, pollSec: 2, timer: null },
   active: true,
   ready: false,            // settings restored; ignore storage events before
-  reloadTimer: null,
+  reloadPoller: null,
+  staleRefetch: refetchWhenLive(() => fetchSpots()),
   lut: null,
 };
 
@@ -58,7 +59,7 @@ function polar(brg, km) {
 }
 
 async function loadLand() {
-  const res = await fetch("vendor/basemap/ne_50m_land.json");
+  const res = await fetch("static/vendor/basemap/ne_50m_land.json");
   bv.landGeo = await res.json();
 }
 
@@ -93,13 +94,18 @@ function setStatus(state, label) {
   if (lbl) lbl.textContent = label;
 }
 
+// The spots of the last hour, or of the window if longer, kept current with
+// incremental fetches (spotfeed.js).
+const spotFeed = new SpotFeed("spots", BV.HOUR);
+
 async function fetchSpots() {
   setStatus("checking", "Checking…");
+  const mins = windowMin();           // clamps the box before persist() saves it
   persist();
   try {
-    const res = await fetch(`/spots?lastInterval=${Math.max(BV.HOUR, windowMin())}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const raw = await res.json();
+    spotFeed.setMinutes(Math.max(BV.HOUR, mins));
+    await spotFeed.refresh();
+    const raw = spotFeed.spots;
     const rx0 = raw.find(s => Number.isFinite(s.rx_lat));
     if (rx0 && !bv.station) bv.station = [rx0.rx_lat, rx0.rx_lon];
     bv.spots = raw.filter(s => Number.isFinite(s.tx_lat) && Number.isFinite(s.tx_lon) && !(s.tx_lat === 0 && s.tx_lon === 0))
@@ -117,8 +123,9 @@ async function fetchSpots() {
   }
 }
 
+// The window box, clamped to 1..1440 whole minutes (spotfeed.js).
 function windowMin() {
-  return Number(document.getElementById("lastInterval").value) || CONFIG.defaults.lastInterval;
+  return readWindow(document.getElementById("lastInterval"), CONFIG.defaults.lastInterval);
 }
 
 function shownBands() {
@@ -439,7 +446,7 @@ async function pollWaterfall() {
   clearTimeout(bv.wf.timer);
   if (!bv.active || document.hidden) return;
   try {
-    const res = await fetch(`/api/waterfall?since=${bv.wf.seq}&span=${BV.WF_SPAN}`, { cache: "no-store" });
+    const res = await fetch(`api/waterfall?since=${bv.wf.seq}&span=${BV.WF_SPAN}`, { cache: "no-store" });
     const p = await res.json();
     if (p.poll_sec) bv.wf.pollSec = p.poll_sec;
     if (p.starting) { bv.wf.timer = setTimeout(pollWaterfall, 1500); return; }
@@ -502,8 +509,8 @@ function onFilterChange() {
 }
 
 function setReloadInterval(seconds) {
-  if (bv.reloadTimer) clearInterval(bv.reloadTimer);
-  bv.reloadTimer = seconds > 0 ? setInterval(fetchSpots, seconds * 1000) : null;
+  if (bv.reloadPoller) bv.reloadPoller.stop();
+  bv.reloadPoller = pollWhileVisible(fetchSpots, seconds * 1000);
 }
 
 window.addEventListener("message", ev => {
@@ -517,7 +524,7 @@ window.addEventListener("storage", e => {
   const reloadSel = document.getElementById("reloadInterval");
   if (e.key === "lastInterval" && e.newValue && e.newValue !== document.getElementById("lastInterval").value) {
     document.getElementById("lastInterval").value = e.newValue;
-    fetchSpots();
+    bv.staleRefetch.request();
   } else if (e.key === "reload" && e.newValue !== null && e.newValue !== reloadSel.value) {
     reloadSel.value = e.newValue;
     setReloadInterval(Number(reloadSel.value));
@@ -568,7 +575,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     const band = btn.closest("[data-band]").dataset.band;
     if (btn.dataset.open === "map") { try { localStorage.setItem("bandSel", band); } catch (e) { /* ignore */ } }
     if (window.parent !== window) window.parent.postMessage({ type: "frc-open", view: btn.dataset.open }, window.location.origin);
-    else window.location.href = btn.dataset.open === "map" ? `/map?band=${band}` : "/waterfall";
+    else window.location.href = btn.dataset.open === "map" ? `map?band=${band}` : "waterfall";
   });
 
   await fetchSpots();

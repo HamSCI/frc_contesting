@@ -45,11 +45,12 @@ const sectionCache = new Map();
 const ST_DEFAULTS = { last: CONFIG.defaults.lastInterval, sthr: CONFIG.defaults.threshold,
                       reload: CONFIG.defaults.reload, ssort: "area" };
 let cachedSpots = [];
-let reloadTimer = null;
+let reloadPoller = null;
+const staleRefetch = refetchWhenLive(() => fetchSpots());
 let ready = false;                 // settings restored; ignore storage events before
 
 async function loadSections() {
-  const res = await fetch("vendor/sections/arrl_rac_sections.json");
+  const res = await fetch("static/vendor/sections/arrl_rac_sections.json");
   const data = await res.json();
   sectionFeat = withBBoxes(data.features);
   for (const f of sectionFeat) SECTION_NAMES[f.properties.sec] = f.properties.name;
@@ -162,14 +163,17 @@ function persist() {
   ViewState.publish("states", st, ST_DEFAULTS);
 }
 
+// The window's spots, kept current with incremental fetches (spotfeed.js).
+const spotFeed = new SpotFeed("spots", CONFIG.defaults.lastInterval);
+
 async function fetchSpots() {
   setStatus("checking", "Checking…");
+  const mins = readWindow(document.getElementById("lastInterval"), CONFIG.defaults.lastInterval);
   persist();
-  const mins = Number(document.getElementById("lastInterval").value) || CONFIG.defaults.lastInterval;
   try {
-    const res = await fetch(`/spots?lastInterval=${mins}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    cachedSpots = (await res.json()).filter(s =>
+    spotFeed.setMinutes(mins);
+    await spotFeed.refresh();
+    cachedSpots = spotFeed.spots.filter(s =>
       Number.isFinite(s.tx_lat) && Number.isFinite(s.tx_lon) && !(s.tx_lat === 0 && s.tx_lon === 0));
     render();
     setStatus("connected", "Connected");
@@ -263,8 +267,8 @@ function render() {
 }
 
 function setReloadInterval(seconds) {
-  if (reloadTimer) clearInterval(reloadTimer);
-  reloadTimer = seconds > 0 ? setInterval(fetchSpots, seconds * 1000) : null;
+  if (reloadPoller) reloadPoller.stop();
+  reloadPoller = pollWhileVisible(fetchSpots, seconds * 1000);
 }
 
 window.addEventListener("storage", e => {
@@ -272,7 +276,7 @@ window.addEventListener("storage", e => {
   const reloadSel = document.getElementById("reloadInterval");
   if (e.key === "lastInterval" && e.newValue && e.newValue !== document.getElementById("lastInterval").value) {
     document.getElementById("lastInterval").value = e.newValue;
-    fetchSpots();
+    staleRefetch.request();
   } else if (e.key === "reload" && e.newValue !== null && e.newValue !== reloadSel.value) {
     reloadSel.value = e.newValue;
     setReloadInterval(Number(reloadSel.value));
